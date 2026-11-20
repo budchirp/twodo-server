@@ -1,28 +1,24 @@
+import { CoupleMembershipService } from '@/modules/couple/service/couple-membership.service'
 import { CoupleMember } from '@/modules/couple/entity/couple-member.entity'
 import { ApiException } from '@/core/exception/api.exception'
 import type { User } from '@/modules/user/entity/user.entity'
 import { Couple } from '@/modules/couple/entity/couple.entity'
 import type { CoupleDto } from '@/modules/couple/dto/response.dto'
 import { CoupleMapper } from '@/modules/couple/couple.mapper'
-import { InjectRepository } from '@nestjs/typeorm'
 import { HttpStatus, Injectable } from '@nestjs/common'
-import { DataSource, type Repository } from 'typeorm'
+import { DataSource } from 'typeorm'
 
 @Injectable()
 export class CoupleService {
   constructor(
     private readonly dataSource: DataSource,
-    @InjectRepository(CoupleMember)
-    private readonly members: Repository<CoupleMember>
+    private readonly memberships: CoupleMembershipService
   ) {}
 
   async getCurrentCouple(user: User | null): Promise<CoupleDto | null> {
     if (!user) throw new ApiException('error.user_not_found', HttpStatus.NOT_FOUND)
 
-    const membership = await this.members.findOne({
-      where: { userId: user.id },
-      relations: { couple: { members: { user: true } } }
-    })
+    const membership = await this.memberships.findForUser(user.id, true)
 
     return membership ? CoupleMapper.toCoupleResponse(membership.couple) : null
   }

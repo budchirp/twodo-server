@@ -1,4 +1,4 @@
-import { CoupleMember } from '@/modules/couple/entity/couple-member.entity'
+import { CoupleDomainModule } from '@/modules/couple/couple-domain.module'
 import { NoteService } from '@/modules/note/service/note.service'
 import { NoteController } from '@/modules/note/note.controller'
 import { AuthModule } from '@/modules/auth/auth.module'
@@ -7,7 +7,7 @@ import { TypeOrmModule } from '@nestjs/typeorm'
 import { Module } from '@nestjs/common'
 
 @Module({
-  imports: [AuthModule, TypeOrmModule.forFeature([Note, CoupleMember])],
+  imports: [AuthModule, CoupleDomainModule, TypeOrmModule.forFeature([Note])],
   controllers: [NoteController],
   providers: [NoteService]
 })

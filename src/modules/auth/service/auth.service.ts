@@ -46,17 +46,26 @@ export class AuthService {
     if (!response.ok) throw new ApiException('error.unauthorized', HttpStatus.UNAUTHORIZED)
 
     const body = (await response.json().catch(() => null)) as any
-    if (!body?.data?.id || !body?.data?.username) {
+    if (
+      typeof body?.data?.id !== 'string' ||
+      !body.data.id.trim() ||
+      typeof body?.data?.username !== 'string' ||
+      !body.data.username.trim()
+    ) {
       throw new ApiException('error.auth_server_error', HttpStatus.INTERNAL_SERVER_ERROR)
     }
+
+    const profile = body.data.profile
+    const picture = profile?.picture
+    const pictureUrl = typeof picture === 'string' ? picture : picture?.url
 
     return {
       id: body.data.id,
       username: body.data.username,
       profile: {
-        name: body.data.profile?.name ?? null,
-        picture: body.data.profile?.picture ?? null,
-        gender: body.data.profile?.gender ?? null
+        name: typeof profile?.name === 'string' ? profile.name : null,
+        picture: typeof pictureUrl === 'string' ? pictureUrl : null,
+        gender: typeof profile?.gender === 'string' ? profile.gender : null
       }
     }
   }

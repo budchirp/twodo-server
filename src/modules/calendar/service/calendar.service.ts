@@ -24,7 +24,7 @@ import { MenstrualCyclePredictionService } from '@/modules/calendar/service/mens
 import { Between, DataSource, type EntityManager, LessThanOrEqual, type Repository } from 'typeorm'
 import { CalendarPeriodDetail } from '@/modules/calendar/entity/calendar-period-detail.entity'
 import { PeriodTrackerService } from '@/modules/calendar/service/period-tracker.service'
-import { CoupleMember } from '@/modules/couple/entity/couple-member.entity'
+import { CoupleMembershipService } from '@/modules/couple/service/couple-membership.service'
 import { isUserProfileCompleted } from '@/modules/user/util/user-profile.util'
 import { CalendarEntry } from '@/modules/calendar/entity/calendar-entry.entity'
 import { type User, UserGender } from '@/modules/user/entity/user.entity'
@@ -45,13 +45,15 @@ export class CalendarService {
     private readonly i18n: I18nService,
     @InjectRepository(CalendarEntry)
     private readonly entries: Repository<CalendarEntry>,
-    @InjectRepository(CoupleMember)
-    private readonly members: Repository<CoupleMember>
+    private readonly memberships: CoupleMembershipService
   ) {}
 
   async createEntry(user: User | null, body: CreateCalendarEntryDto): Promise<CalendarEntryDto> {
     const currentUser = this.completedUser(user)
-    const membership = await this.currentMembership(currentUser)
+    const membership = await this.memberships.requireForUser(
+      currentUser.id,
+      'error.couple_membership_required'
+    )
     this.validateDate(body.date)
     this.validateCreatePayload(body)
 
@@ -109,7 +111,10 @@ export class CalendarService {
     acceptLanguage?: string | string[]
   ): Promise<CalendarEntryDto[]> {
     const currentUser = this.completedUser(user)
-    const membership = await this.currentMembership(currentUser)
+    const membership = await this.memberships.requireForUser(
+      currentUser.id,
+      'error.couple_membership_required'
+    )
     this.validateDateRange(query.startDate, query.endDate)
 
     const startDate = query.startDate ?? '1970-01-01'
@@ -219,7 +224,10 @@ export class CalendarService {
 
   async getEntry(user: User | null, id: string): Promise<CalendarEntryDto> {
     const currentUser = this.completedUser(user)
-    const membership = await this.currentMembership(currentUser)
+    const membership = await this.memberships.requireForUser(
+      currentUser.id,
+      'error.couple_membership_required'
+    )
     const entry = await this.entryForCouple(id, membership.coupleId)
 
     return CalendarMapper.toCalendarEntryResponse(entry)
@@ -231,7 +239,10 @@ export class CalendarService {
     body: UpdateCalendarEntryDto
   ): Promise<CalendarEntryDto> {
     const currentUser = this.completedUser(user)
-    const membership = await this.currentMembership(currentUser)
+    const membership = await this.memberships.requireForUser(
+      currentUser.id,
+      'error.couple_membership_required'
+    )
     const entry = await this.entryForCouple(id, membership.coupleId)
     const nextType = body.type ?? entry.type
 
@@ -293,7 +304,10 @@ export class CalendarService {
 
   async deleteEntry(user: User | null, id: string): Promise<null> {
     const currentUser = this.completedUser(user)
-    const membership = await this.currentMembership(currentUser)
+    const membership = await this.memberships.requireForUser(
+      currentUser.id,
+      'error.couple_membership_required'
+    )
     const entry = await this.entryForCouple(id, membership.coupleId)
 
     if (entry.type === CalendarActivityType.Period) {
@@ -325,7 +339,10 @@ export class CalendarService {
 
   private async periodRanges(user: User | null): Promise<PeriodRangeDto[]> {
     const currentUser = this.completedUser(user)
-    const membership = await this.currentMembership(currentUser)
+    const membership = await this.memberships.requireForUser(
+      currentUser.id,
+      'error.couple_membership_required'
+    )
     const entries = await this.entries.find({
       where: {
         coupleId: membership.coupleId,
@@ -344,15 +361,6 @@ export class CalendarService {
     }
 
     return user
-  }
-
-  private async currentMembership(user: User): Promise<CoupleMember> {
-    const membership = await this.members.findOne({ where: { userId: user.id } })
-    if (!membership) {
-      throw new ApiException('error.couple_membership_required', HttpStatus.FORBIDDEN)
-    }
-
-    return membership
   }
 
   private assertCanManagePeriod(user: User): void {

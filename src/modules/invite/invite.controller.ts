@@ -31,7 +31,7 @@ export class InviteController {
   }
 
   @Post()
-  @ApiOperation({ summary: 'Create an invite' })
+  @ApiOperation({ summary: 'Create an invite between male and female users' })
   @ApiSuccessResponse({ status: 201, type: InviteDto })
   createInvite(
     @Req() request: AuthenticatedRequest,

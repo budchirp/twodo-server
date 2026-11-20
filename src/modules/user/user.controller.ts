@@ -5,7 +5,17 @@ import {
   ApiTags,
   ApiUnauthorizedResponse
 } from '@nestjs/swagger'
-import { Body, Controller, Get, Patch, Post, Req, UseGuards } from '@nestjs/common'
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Patch,
+  Post,
+  Req,
+  UseGuards
+} from '@nestjs/common'
 import { ApiSuccessResponse } from '@/core/openapi/api-success-response.decorator'
 import { UserService } from '@/modules/user/service/user.service'
 import type { AuthenticatedRequest } from '@/modules/auth/auth.types'
@@ -34,6 +44,14 @@ export class UserController {
   @ApiSuccessResponse({ status: 201, type: UserDto })
   initialize(@Req() request: AuthenticatedRequest): Promise<UserDto> {
     return this.userService.initialize(request.auth.externalUser)
+  }
+
+  @Post('me/profile/refresh')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Refresh the authenticated user profile from Trash' })
+  @ApiSuccessResponse({ type: UserDto })
+  refreshCurrentUserProfile(@Req() request: AuthenticatedRequest): Promise<UserDto> {
+    return this.userService.refreshCurrentUserProfile(request.auth.externalUser)
   }
 
   @Patch('me/profile')

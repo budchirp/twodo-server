@@ -1,9 +1,26 @@
 import { Catch, HttpException, HttpStatus, Injectable } from '@nestjs/common'
 import type { ArgumentsHost, ExceptionFilter } from '@nestjs/common'
+import { ApiValidationException } from '@/core/validation/api-validation.exception'
 import { ApiException } from '@/core/exception/api.exception'
 import { I18nService } from '@/core/i18n/i18n.service'
 import type { Request, Response } from 'express'
 import { slugify } from '@/core/util/slugify'
+
+const httpMessageKeys: Partial<Record<HttpStatus, string>> = {
+  [HttpStatus.BAD_REQUEST]: 'error.bad_request',
+  [HttpStatus.UNAUTHORIZED]: 'error.unauthorized',
+  [HttpStatus.FORBIDDEN]: 'error.forbidden',
+  [HttpStatus.NOT_FOUND]: 'error.route_not_found',
+  [HttpStatus.METHOD_NOT_ALLOWED]: 'error.method_not_allowed',
+  [HttpStatus.REQUEST_TIMEOUT]: 'error.request_timeout',
+  [HttpStatus.CONFLICT]: 'error.conflict',
+  [HttpStatus.PAYLOAD_TOO_LARGE]: 'error.payload_too_large',
+  [HttpStatus.UNSUPPORTED_MEDIA_TYPE]: 'error.unsupported_media_type',
+  [HttpStatus.UNPROCESSABLE_ENTITY]: 'error.unprocessable_entity',
+  [HttpStatus.TOO_MANY_REQUESTS]: 'error.too_many_requests',
+  [HttpStatus.SERVICE_UNAVAILABLE]: 'error.service_unavailable',
+  [HttpStatus.GATEWAY_TIMEOUT]: 'error.gateway_timeout'
+}
 
 @Catch()
 @Injectable()
@@ -22,11 +39,18 @@ export class ApiExceptionFilter implements ExceptionFilter {
     if (exception instanceof ApiException) {
       status = exception.getStatus()
       messageKey = exception.messageKey
-      data = exception.data
+      data =
+        exception instanceof ApiValidationException
+          ? (exception.data as { field: string; messages: string[] }[]).map((detail) => ({
+              field: detail.field,
+              messages: detail.messages.map((key) =>
+                this.i18n.translate(key, request.headers['accept-language'])
+              )
+            }))
+          : exception.data
     } else if (exception instanceof HttpException) {
       status = exception.getStatus()
-      messageKey =
-        status === HttpStatus.NOT_FOUND ? 'error.route_not_found' : 'error.internal_server_error'
+      messageKey = httpMessageKeys[status] ?? 'error.internal_server_error'
     }
 
     response.status(status).json({

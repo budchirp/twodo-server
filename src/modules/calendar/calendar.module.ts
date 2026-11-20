@@ -1,7 +1,7 @@
 import { MenstrualCyclePredictionService } from '@/modules/calendar/service/menstrual-cycle-prediction.service'
 import { CalendarPeriodDetail } from '@/modules/calendar/entity/calendar-period-detail.entity'
 import { PeriodTrackerService } from '@/modules/calendar/service/period-tracker.service'
-import { CoupleMember } from '@/modules/couple/entity/couple-member.entity'
+import { CoupleDomainModule } from '@/modules/couple/couple-domain.module'
 import { CalendarService } from '@/modules/calendar/service/calendar.service'
 import { CalendarController } from '@/modules/calendar/calendar.controller'
 import { CalendarEntry } from '@/modules/calendar/entity/calendar-entry.entity'
@@ -14,9 +14,10 @@ import { Module } from '@nestjs/common'
 @Module({
   imports: [
     AuthModule,
+    CoupleDomainModule,
     I18nModule,
     TensorflowModule,
-    TypeOrmModule.forFeature([CalendarEntry, CalendarPeriodDetail, CoupleMember])
+    TypeOrmModule.forFeature([CalendarEntry, CalendarPeriodDetail])
   ],
   controllers: [CalendarController],
   providers: [CalendarService, MenstrualCyclePredictionService, PeriodTrackerService]

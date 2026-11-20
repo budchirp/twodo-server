@@ -1,5 +1,5 @@
 import type { CreateNoteDto, UpdateNoteDto } from '@/modules/note/dto/request.dto'
-import { CoupleMember } from '@/modules/couple/entity/couple-member.entity'
+import { CoupleMembershipService } from '@/modules/couple/service/couple-membership.service'
 import { ApiException } from '@/core/exception/api.exception'
 import type { User } from '@/modules/user/entity/user.entity'
 import { Note } from '@/modules/note/entity/note.entity'
@@ -14,8 +14,7 @@ export class NoteService {
   constructor(
     @InjectRepository(Note)
     private readonly notes: Repository<Note>,
-    @InjectRepository(CoupleMember)
-    private readonly members: Repository<CoupleMember>
+    private readonly memberships: CoupleMembershipService
   ) {}
 
   async listNotes(user: User | null): Promise<NoteDto[]> {
@@ -52,8 +51,7 @@ export class NoteService {
 
   private async currentCoupleId(user: User | null): Promise<string> {
     if (!user) throw new ApiException('error.user_not_found', HttpStatus.NOT_FOUND)
-    const membership = await this.members.findOne({ where: { userId: user.id } })
-    if (!membership) throw new ApiException('error.user_no_couple', HttpStatus.FORBIDDEN)
+    const membership = await this.memberships.requireForUser(user.id, 'error.user_no_couple')
     return membership.coupleId
   }
 
