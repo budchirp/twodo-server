@@ -60,7 +60,6 @@ export class CalendarService {
     if (body.type === CalendarActivityType.Period) {
       this.assertCanManagePeriod(currentUser)
       this.validatePeriodDateRange(body.date, body.period?.endDate, body.period?.event)
-      await this.assertPeriodEndHasStart(membership.coupleId, body.date, body.period?.event)
     }
 
     const entryId = await this.dataSource.transaction(async (manager) => {
@@ -97,6 +96,9 @@ export class CalendarService {
             symptoms: body.period.symptoms ?? []
           })
         )
+        if (body.period.event === CalendarPeriodEvent.End) {
+          await this.fillPeriodGap(manager, entry, currentUser.id)
+        }
       }
 
       return entry.id
@@ -262,12 +264,6 @@ export class CalendarService {
         body.period?.endDate,
         body.period?.event ?? entry.periodDetail?.event
       )
-      await this.assertPeriodEndHasStart(
-        membership.coupleId,
-        body.date ?? entry.date,
-        body.period?.event ?? entry.periodDetail?.event,
-        entry.id
-      )
     }
 
     await this.dataSource.transaction(async (manager) => {
@@ -296,6 +292,9 @@ export class CalendarService {
         })
       } else {
         await this.savePeriodDetail(manager, entry, body)
+        if ((body.period?.event ?? entry.periodDetail?.event) === CalendarPeriodEvent.End) {
+          await this.fillPeriodGap(manager, entry, currentUser.id)
+        }
       }
     })
 
@@ -394,31 +393,50 @@ export class CalendarService {
     return entry
   }
 
-  private async assertPeriodEndHasStart(
-    coupleId: string,
-    date: string,
-    event?: CalendarPeriodEvent,
-    excludeEntryId?: string
+  private async fillPeriodGap(
+    manager: EntityManager,
+    end: CalendarEntry,
+    createdByUserId: string
   ): Promise<void> {
-    if (event !== CalendarPeriodEvent.End) {
-      return
-    }
-
-    const entries = await this.entries.find({
+    const entries = await manager.find(CalendarEntry, {
       where: {
-        coupleId,
-        date: LessThanOrEqual(date),
+        coupleId: end.coupleId,
+        date: LessThanOrEqual(end.date),
         type: CalendarActivityType.Period
       },
-      relations: { periodDetail: true }
+      relations: { periodDetail: true },
+      order: { date: 'DESC', createdAt: 'DESC' }
     })
-    const hasStart = entries.some(
+    // The nearest boundary must be an open start, rather than a previously completed period.
+    const start = entries.find(
       (entry) =>
-        entry.id !== excludeEntryId && entry.periodDetail?.event === CalendarPeriodEvent.Start
+        entry.id !== end.id &&
+        (entry.periodDetail?.event === CalendarPeriodEvent.Start ||
+          entry.periodDetail?.event === CalendarPeriodEvent.End)
     )
-
-    if (!hasStart) {
+    if (!start || start.periodDetail?.event !== CalendarPeriodEvent.Start) {
       throw new ApiException('error.invalid_period_range', HttpStatus.BAD_REQUEST)
+    }
+    this.validatePeriodDateRange(start.date, end.date, CalendarPeriodEvent.Start)
+
+    const recordedDates = new Set(entries.map((entry) => entry.date))
+    for (const date of datesBetweenInclusive(start.date, end.date)) {
+      if (recordedDates.has(date)) continue
+      const entry = await manager.save(
+        CalendarEntry,
+        manager.create(CalendarEntry, {
+          coupleId: end.coupleId,
+          createdByUserId,
+          date,
+          notes: '',
+          type: CalendarActivityType.Period
+        })
+      )
+      await this.saveGeneratedPeriodDetail(manager, entry, {
+        event: CalendarPeriodEvent.Day,
+        flowLevel: null,
+        symptoms: []
+      })
     }
   }
 
