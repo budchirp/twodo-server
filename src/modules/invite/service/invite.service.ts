@@ -1,3 +1,7 @@
+import { DataSource, type Repository } from 'typeorm'
+import { InjectRepository } from '@nestjs/typeorm'
+import { HttpStatus, Injectable } from '@nestjs/common'
+
 import type { CreateInviteDto, HandleInviteDto } from '@/modules/invite/dto/request.dto'
 import { InviteAction } from '@/modules/invite/dto/request.dto'
 import { CoupleMembershipService } from '@/modules/couple/service/couple-membership.service'
@@ -8,9 +12,6 @@ import { ApiException } from '@/core/exception/api.exception'
 import type { InviteDto } from '@/modules/invite/dto/response.dto'
 import { User } from '@/modules/user/entity/user.entity'
 import { InviteMapper } from '@/modules/invite/invite.mapper'
-import { DataSource, type Repository } from 'typeorm'
-import { InjectRepository } from '@nestjs/typeorm'
-import { HttpStatus, Injectable } from '@nestjs/common'
 
 @Injectable()
 export class InviteService {
@@ -23,7 +24,9 @@ export class InviteService {
   ) {}
 
   async listInvites(user: User | null): Promise<InviteDto[]> {
-    if (!user) throw new ApiException('error.user_not_found', HttpStatus.NOT_FOUND)
+    if (!user) {
+      throw new ApiException('error.user_not_found', HttpStatus.NOT_FOUND)
+    }
 
     const invites = await this.invites.find({
       where: [{ senderId: user.id }, { receiverId: user.id }],
@@ -35,17 +38,26 @@ export class InviteService {
   }
 
   async createInvite(user: User | null, body: CreateInviteDto): Promise<InviteDto> {
-    if (!user) throw new ApiException('error.user_not_found', HttpStatus.NOT_FOUND)
+    if (!user) {
+      throw new ApiException('error.user_not_found', HttpStatus.NOT_FOUND)
+    }
 
     return this.dataSource.transaction(async (manager) => {
       // Re-read profiles inside the transaction instead of relying on the auth snapshot.
       const sender = await manager.findOne(User, { where: { id: user.id } })
+
       const receiver = await manager.findOne(User, { where: { username: body.username } })
-      if (!sender || !receiver) throw new ApiException('error.user_not_found', HttpStatus.NOT_FOUND)
-      if (receiver.id === sender.id)
+
+      if (!sender || !receiver) {
+        throw new ApiException('error.user_not_found', HttpStatus.NOT_FOUND)
+      }
+
+      if (receiver.id === sender.id) {
         throw new ApiException('error.self_invite', HttpStatus.BAD_REQUEST)
+      }
 
       assertCoupleGenders(sender, receiver)
+
       await this.memberships.assertAvailable(sender.id, receiver.id, manager)
 
       const duplicate = await manager.findOne(Invite, {
@@ -54,13 +66,17 @@ export class InviteService {
           { senderId: receiver.id, receiverId: sender.id, status: InviteStatus.Pending }
         ]
       })
-      if (duplicate) throw new ApiException('error.duplicate_invite', HttpStatus.CONFLICT)
+
+      if (duplicate) {
+        throw new ApiException('error.duplicate_invite', HttpStatus.CONFLICT)
+      }
 
       const invite = manager.create(Invite, {
         senderId: sender.id,
         receiverId: receiver.id,
         status: InviteStatus.Pending
       })
+
       try {
         await manager.save(Invite, invite)
       } catch {
@@ -68,13 +84,17 @@ export class InviteService {
       }
 
       invite.sender = sender
+
       invite.receiver = receiver
+
       return InviteMapper.toInviteResponse(invite, user.id)
     })
   }
 
   async handleInvite(user: User | null, id: string, body: HandleInviteDto): Promise<null> {
-    if (!user) throw new ApiException('error.user_not_found', HttpStatus.NOT_FOUND)
+    if (!user) {
+      throw new ApiException('error.user_not_found', HttpStatus.NOT_FOUND)
+    }
 
     return this.dataSource.transaction(async (manager) => {
       const invite = await manager.findOne(Invite, {
@@ -82,22 +102,32 @@ export class InviteService {
         relations: { sender: true, receiver: true }
       })
 
-      if (!invite) throw new ApiException('error.invite_not_found', HttpStatus.NOT_FOUND)
-      if (invite.receiverId !== user.id)
+      if (!invite) {
+        throw new ApiException('error.invite_not_found', HttpStatus.NOT_FOUND)
+      }
+
+      if (invite.receiverId !== user.id) {
         throw new ApiException('error.not_invite_receiver', HttpStatus.FORBIDDEN)
-      if (invite.status !== InviteStatus.Pending)
+      }
+
+      if (invite.status !== InviteStatus.Pending) {
         throw new ApiException('error.invite_not_pending', HttpStatus.CONFLICT)
+      }
 
       if (body.action === InviteAction.Reject) {
         invite.status = InviteStatus.Rejected
+
         await manager.save(Invite, invite)
+
         return null
       }
 
       await this.formation.create(invite.sender, invite.receiver, manager)
 
       invite.status = InviteStatus.Accepted
+
       await manager.save(Invite, invite)
+
       return null
     })
   }

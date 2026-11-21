@@ -1,3 +1,5 @@
+import { Injectable } from '@nestjs/common'
+
 import {
   type CalendarFlowLevel,
   CalendarPeriodEvent,
@@ -5,8 +7,7 @@ import {
 } from '@/modules/calendar/entity/calendar.enums'
 import type { CycleHistoryDto, PeriodRangeDto } from '@/modules/calendar/dto/response.dto'
 import type { CalendarEntry } from '@/modules/calendar/entity/calendar-entry.entity'
-import { daysBetween } from '@/modules/calendar/util/calendar-date.util'
-import { Injectable } from '@nestjs/common'
+import { daysBetween } from '@/core/util/date.util'
 
 type PeriodRangeBuilder = {
   startDate: string
@@ -20,10 +21,12 @@ type PeriodRangeBuilder = {
 export class PeriodTrackerService {
   buildPeriodRanges(entries: CalendarEntry[]): PeriodRangeDto[] {
     const ranges: PeriodRangeDto[] = []
+
     let current: PeriodRangeBuilder | null = null
 
     for (const entry of entries) {
       const detail = entry.periodDetail
+
       if (!detail) {
         continue
       }
@@ -32,6 +35,7 @@ export class PeriodTrackerService {
         if (current) {
           ranges.push(this.toPeriodRange(current))
         }
+
         current = this.createPeriodRange(entry.date)
       }
 
@@ -43,8 +47,11 @@ export class PeriodTrackerService {
 
       if (detail.event === CalendarPeriodEvent.End) {
         current.endDate = entry.date
+
         current.hasEnd = true
+
         ranges.push(this.toPeriodRange(current))
+
         current = null
       }
     }
@@ -78,6 +85,7 @@ export class PeriodTrackerService {
 
   private addPeriodEntry(range: PeriodRangeBuilder, entry: CalendarEntry): void {
     const detail = entry.periodDetail
+
     if (!detail) {
       return
     }
@@ -85,9 +93,11 @@ export class PeriodTrackerService {
     if (entry.date > range.endDate) {
       range.endDate = entry.date
     }
+
     if (detail.flowLevel) {
       range.flowLevels.add(detail.flowLevel)
     }
+
     for (const symptom of detail.symptoms ?? []) {
       range.symptoms.add(symptom)
     }

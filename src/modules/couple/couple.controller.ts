@@ -1,11 +1,13 @@
 import { ApiBearerAuth, ApiOperation, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger'
+import { Body, Controller, Get, Patch, Post, Req, UseGuards } from '@nestjs/common'
+
 import { ProfileCompletionGuard } from '@/modules/auth/guard/profile-completion.guard'
 import { ApiSuccessResponse } from '@/core/openapi/api-success-response.decorator'
-import { Controller, Get, Post, Req, UseGuards } from '@nestjs/common'
 import { CoupleService } from '@/modules/couple/service/couple.service'
 import type { AuthenticatedRequest } from '@/modules/auth/auth.types'
 import { AuthGuard } from '@/modules/auth/guard/auth.guard'
 import { ApiErrorEnvelopeDto } from '@/core/openapi/api-response.dto'
+import { UpdateCoupleDto } from '@/modules/couple/dto/request.dto'
 import { CoupleDto } from '@/modules/couple/dto/response.dto'
 
 @Controller('couples')
@@ -21,6 +23,16 @@ export class CoupleController {
   @ApiSuccessResponse({ nullable: true, type: CoupleDto })
   getCurrentCouple(@Req() request: AuthenticatedRequest): Promise<CoupleDto | null> {
     return this.coupleService.getCurrentCouple(request.auth.user)
+  }
+
+  @Patch('me')
+  @ApiOperation({ summary: 'Update relationship details for the current couple' })
+  @ApiSuccessResponse({ type: CoupleDto })
+  updateCurrentCouple(
+    @Req() request: AuthenticatedRequest,
+    @Body() body: UpdateCoupleDto
+  ): Promise<CoupleDto> {
+    return this.coupleService.updateCurrentCouple(request.auth.user, body)
   }
 
   @Post('leave')

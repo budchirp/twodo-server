@@ -7,6 +7,7 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn
 } from 'typeorm'
+
 import { Couple } from '@/modules/couple/entity/couple.entity'
 import { User } from '@/modules/user/entity/user.entity'
 

@@ -1,65 +1,96 @@
-import type { CreateNoteDto, UpdateNoteDto } from '@/modules/note/dto/request.dto'
-import { CoupleMembershipService } from '@/modules/couple/service/couple-membership.service'
-import { ApiException } from '@/core/exception/api.exception'
-import type { User } from '@/modules/user/entity/user.entity'
-import { Note } from '@/modules/note/entity/note.entity'
-import type { NoteDto } from '@/modules/note/dto/response.dto'
 import { InjectRepository } from '@nestjs/typeorm'
 import { HttpStatus, Injectable } from '@nestjs/common'
-import { NoteMapper } from '@/modules/note/note.mapper'
 import type { Repository } from 'typeorm'
+
+import type { CreateNoteDto, UpdateNoteDto } from '@/modules/note/dto/request.dto'
+import { ApiException } from '@/core/exception/api.exception'
+import type { CoupleContext } from '@/modules/couple/couple.types'
+import { Note } from '@/modules/note/entity/note.entity'
+import type { NoteDto } from '@/modules/note/dto/response.dto'
+import { NoteMapper } from '@/modules/note/note.mapper'
 
 @Injectable()
 export class NoteService {
   constructor(
     @InjectRepository(Note)
-    private readonly notes: Repository<Note>,
-    private readonly memberships: CoupleMembershipService
+    private readonly notes: Repository<Note>
   ) {}
 
-  async listNotes(user: User | null): Promise<NoteDto[]> {
-    const coupleId = await this.currentCoupleId(user)
-    return (await this.notes.find({ where: { coupleId }, order: { createdAt: 'DESC' } })).map(
-      NoteMapper.toNoteResponse
-    )
+  async listNotes(context: CoupleContext): Promise<NoteDto[]> {
+    return (
+      await this.notes.find({
+        where: { coupleId: context.couple.id },
+        order: { createdAt: 'DESC', id: 'DESC' }
+      })
+    ).map(NoteMapper.toNoteResponse)
   }
 
-  async createNote(user: User | null, body: CreateNoteDto): Promise<NoteDto> {
-    const coupleId = await this.currentCoupleId(user)
+  async createNote(context: CoupleContext, body: CreateNoteDto): Promise<NoteDto> {
     const note = await this.notes.save(
-      this.notes.create({ coupleId, title: body.title, content: body.content ?? '' })
+      this.notes.create({
+        coupleId: context.couple.id,
+        title: body.title,
+        content: body.content ?? ''
+      })
     )
+
     return NoteMapper.toNoteResponse(note)
   }
 
-  async getNote(user: User | null, id: string): Promise<NoteDto> {
-    return NoteMapper.toNoteResponse(await this.noteForCouple(id, await this.currentCoupleId(user)))
+  async getNote(context: CoupleContext, id: string): Promise<NoteDto> {
+    return NoteMapper.toNoteResponse(await this.noteForCouple(id, context.couple.id))
   }
 
-  async updateNote(user: User | null, id: string, body: UpdateNoteDto): Promise<NoteDto> {
-    const note = await this.noteForCouple(id, await this.currentCoupleId(user))
-    if (body.title !== undefined) note.title = body.title
-    if (body.content !== undefined) note.content = body.content
+  async updateNote(context: CoupleContext, id: string, body: UpdateNoteDto): Promise<NoteDto> {
+    const note = await this.noteForCouple(id, context.couple.id)
+
+    if (body.title !== undefined) {
+      note.title = body.title
+    }
+
+    if (body.content !== undefined) {
+      note.content = body.content
+    }
+
     return NoteMapper.toNoteResponse(await this.notes.save(note))
   }
 
-  async deleteNote(user: User | null, id: string): Promise<null> {
-    const note = await this.noteForCouple(id, await this.currentCoupleId(user))
+  async deleteNote(context: CoupleContext, id: string): Promise<null> {
+    const note = await this.noteForCouple(id, context.couple.id)
+
     await this.notes.remove(note)
+
     return null
   }
 
-  private async currentCoupleId(user: User | null): Promise<string> {
-    if (!user) throw new ApiException('error.user_not_found', HttpStatus.NOT_FOUND)
-    const membership = await this.memberships.requireForUser(user.id, 'error.user_no_couple')
-    return membership.coupleId
+  async getOverview(
+    context: CoupleContext | null
+  ): Promise<{ totalCount: number; recentlyUpdated: NoteDto[] }> {
+    if (!context) {
+      return { totalCount: 0, recentlyUpdated: [] }
+    }
+
+    const coupleId = context.couple.id
+
+    const [totalCount, notes] = await Promise.all([
+      this.notes.count({ where: { coupleId } }),
+      this.notes.find({
+        where: { coupleId },
+        order: { updatedAt: 'DESC', id: 'DESC' },
+        take: 3
+      })
+    ])
+
+    return { totalCount, recentlyUpdated: notes.map(NoteMapper.toNoteResponse) }
   }
 
   private async noteForCouple(id: string, coupleId: string): Promise<Note> {
-    const note = await this.notes.findOne({ where: { id } })
-    if (!note) throw new ApiException('error.note_not_found', HttpStatus.NOT_FOUND)
-    if (note.coupleId !== coupleId)
-      throw new ApiException('error.not_note_owner', HttpStatus.FORBIDDEN)
+    const note = await this.notes.findOne({ where: { id, coupleId } })
+
+    if (!note) {
+      throw new ApiException('error.note_not_found', HttpStatus.NOT_FOUND)
+    }
+
     return note
   }
 }

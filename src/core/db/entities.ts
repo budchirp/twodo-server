@@ -5,6 +5,7 @@ import { Invite } from '@/modules/invite/entity/invite.entity'
 import { Couple } from '@/modules/couple/entity/couple.entity'
 import { User } from '@/modules/user/entity/user.entity'
 import { Note } from '@/modules/note/entity/note.entity'
+import { Task } from '@/modules/task/entity/task.entity'
 
 export const entities = [
   User,
@@ -12,6 +13,7 @@ export const entities = [
   CoupleMember,
   Invite,
   Note,
+  Task,
   CalendarEntry,
   CalendarPeriodDetail
 ]

@@ -9,12 +9,6 @@ import {
   ApiUnauthorizedResponse
 } from '@nestjs/swagger'
 import {
-  CreateCalendarEntryDto,
-  ListCalendarEntriesDto,
-  UpdateCalendarEntryDto
-} from '@/modules/calendar/dto/request.dto'
-import { CalendarEntryDto, CalendarPredictionSummaryDto } from '@/modules/calendar/dto/response.dto'
-import {
   Body,
   Controller,
   Delete,
@@ -23,61 +17,59 @@ import {
   Patch,
   Post,
   Query,
-  Req,
+  Headers,
   UseGuards
 } from '@nestjs/common'
+
+import {
+  CreateCalendarEntryDto,
+  ListCalendarEntriesDto,
+  UpdateCalendarEntryDto
+} from '@/modules/calendar/dto/request.dto'
+import { CalendarEntryDto, CalendarViewDto } from '@/modules/calendar/dto/response.dto'
+import { CurrentCouple } from '@/modules/couple/decorator/current-couple.decorator'
+import type { CoupleContext } from '@/modules/couple/couple.types'
+import { CoupleGuard } from '@/modules/couple/guard/couple.guard'
+import { CalendarQueryService } from '@/modules/calendar/service/calendar-query.service'
 import { ProfileCompletionGuard } from '@/modules/auth/guard/profile-completion.guard'
 import { ApiSuccessResponse } from '@/core/openapi/api-success-response.decorator'
-import { CalendarService } from '@/modules/calendar/service/calendar.service'
-import type { AuthenticatedRequest } from '@/modules/auth/auth.types'
+import { CalendarCommandService } from '@/modules/calendar/service/calendar-command.service'
 import { AuthGuard } from '@/modules/auth/guard/auth.guard'
 import { ApiErrorEnvelopeDto } from '@/core/openapi/api-response.dto'
 
 @Controller('calendar')
-@UseGuards(AuthGuard, ProfileCompletionGuard)
+@UseGuards(AuthGuard, ProfileCompletionGuard, CoupleGuard)
 @ApiTags('calendar')
 @ApiBearerAuth()
 @ApiUnauthorizedResponse({ type: ApiErrorEnvelopeDto })
 @ApiForbiddenResponse({ type: ApiErrorEnvelopeDto })
 export class CalendarController {
-  constructor(private readonly calendarService: CalendarService) {}
+  constructor(
+    private readonly commands: CalendarCommandService,
+    private readonly queries: CalendarQueryService
+  ) {}
 
   @Post()
   @ApiOperation({ summary: 'Create a calendar entry for the current couple' })
   @ApiBadRequestResponse({ type: ApiErrorEnvelopeDto })
   @ApiSuccessResponse({ status: 201, type: CalendarEntryDto })
   createEntry(
-    @Req() request: AuthenticatedRequest,
+    @CurrentCouple() context: CoupleContext,
     @Body() body: CreateCalendarEntryDto
   ): Promise<CalendarEntryDto> {
-    return this.calendarService.createEntry(request.auth.user, body)
+    return this.commands.createEntry(context, body)
   }
 
   @Get()
-  @ApiOperation({ summary: 'List calendar entries for the current couple' })
+  @ApiOperation({ summary: 'Get saved calendar entries and projected date ranges' })
   @ApiBadRequestResponse({ type: ApiErrorEnvelopeDto })
-  @ApiSuccessResponse({ isArray: true, type: CalendarEntryDto })
+  @ApiSuccessResponse({ type: CalendarViewDto })
   listEntries(
-    @Req() request: AuthenticatedRequest,
-    @Query() query: ListCalendarEntriesDto
-  ): Promise<CalendarEntryDto[]> {
-    return this.calendarService.listEntries(
-      request.auth.user,
-      query,
-      request.headers['accept-language']
-    )
-  }
-
-  @Get('predictions/summary')
-  @ApiOperation({ summary: 'Get menstrual cycle and period prediction summary' })
-  @ApiSuccessResponse({ type: CalendarPredictionSummaryDto })
-  getPredictionSummary(
-    @Req() request: AuthenticatedRequest
-  ): Promise<CalendarPredictionSummaryDto> {
-    return this.calendarService.getPredictionSummary(
-      request.auth.user,
-      request.headers['accept-language']
-    )
+    @CurrentCouple() context: CoupleContext,
+    @Query() query: ListCalendarEntriesDto,
+    @Headers('accept-language') language?: string
+  ): Promise<CalendarViewDto> {
+    return this.queries.getView(context, query, language)
   }
 
   @Get(':id')
@@ -86,10 +78,10 @@ export class CalendarController {
   @ApiNotFoundResponse({ type: ApiErrorEnvelopeDto })
   @ApiSuccessResponse({ type: CalendarEntryDto })
   getEntry(
-    @Req() request: AuthenticatedRequest,
+    @CurrentCouple() context: CoupleContext,
     @Param('id') id: string
   ): Promise<CalendarEntryDto> {
-    return this.calendarService.getEntry(request.auth.user, id)
+    return this.queries.getEntry(context, id)
   }
 
   @Patch(':id')
@@ -99,11 +91,11 @@ export class CalendarController {
   @ApiNotFoundResponse({ type: ApiErrorEnvelopeDto })
   @ApiSuccessResponse({ type: CalendarEntryDto })
   updateEntry(
-    @Req() request: AuthenticatedRequest,
+    @CurrentCouple() context: CoupleContext,
     @Param('id') id: string,
     @Body() body: UpdateCalendarEntryDto
   ): Promise<CalendarEntryDto> {
-    return this.calendarService.updateEntry(request.auth.user, id, body)
+    return this.commands.updateEntry(context, id, body)
   }
 
   @Delete(':id')
@@ -111,7 +103,7 @@ export class CalendarController {
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiNotFoundResponse({ type: ApiErrorEnvelopeDto })
   @ApiSuccessResponse()
-  deleteEntry(@Req() request: AuthenticatedRequest, @Param('id') id: string): Promise<null> {
-    return this.calendarService.deleteEntry(request.auth.user, id)
+  deleteEntry(@CurrentCouple() context: CoupleContext, @Param('id') id: string): Promise<null> {
+    return this.commands.deleteEntry(context, id)
   }
 }

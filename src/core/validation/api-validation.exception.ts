@@ -1,7 +1,10 @@
-import { ApiException } from '@/core/exception/api.exception'
 import { HttpStatus, type ValidationError } from '@nestjs/common'
 
-export const validationMessageKeys = {
+import { ApiException } from '@/core/exception/api.exception'
+import type { MessageKey } from '@/core/i18n/i18n.service'
+
+export const validationMessageKeys: Readonly<Record<string, MessageKey>> = {
+  isBoolean: 'validation.is_boolean',
   isString: 'validation.is_string',
   isNotEmpty: 'validation.is_not_empty',
   isEnum: 'validation.is_enum',
@@ -16,14 +19,21 @@ export const validationMessageKeys = {
 
 function validationDetails(errors: ValidationError[], parent = '') {
   const details: { field: string; messages: string[] }[] = []
+
   for (const error of errors) {
     const field = parent ? `${parent}.${error.property}` : error.property
+
     const messages = Object.keys(error.constraints ?? {}).map(
       (constraint) => validationMessageKeys[constraint] ?? 'validation.invalid'
     )
-    if (messages.length) details.push({ field, messages })
+
+    if (messages.length) {
+      details.push({ field, messages })
+    }
+
     details.push(...validationDetails(error.children ?? [], field))
   }
+
   return details
 }
 

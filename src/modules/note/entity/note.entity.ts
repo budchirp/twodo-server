@@ -8,6 +8,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn
 } from 'typeorm'
+
 import { Couple } from '@/modules/couple/entity/couple.entity'
 
 @Entity('notes')

@@ -1,8 +1,9 @@
-import { isUserProfileCompleted } from '@/modules/user/util/user-profile.util'
 import type { CanActivate, ExecutionContext } from '@nestjs/common'
+import { HttpStatus, Injectable } from '@nestjs/common'
+
+import { isUserProfileCompleted } from '@/modules/user/util/user-profile.util'
 import type { AuthenticatedRequest } from '@/modules/auth/auth.types'
 import { ApiException } from '@/core/exception/api.exception'
-import { HttpStatus, Injectable } from '@nestjs/common'
 
 @Injectable()
 export class ProfileCompletionGuard implements CanActivate {

@@ -9,6 +9,7 @@ import {
   Entity,
   Index
 } from 'typeorm'
+
 import { CalendarPeriodDetail } from '@/modules/calendar/entity/calendar-period-detail.entity'
 import type { CalendarActivityType } from '@/modules/calendar/entity/calendar.enums'
 import { Couple } from '@/modules/couple/entity/couple.entity'
@@ -35,6 +36,9 @@ export class CalendarEntry {
 
   @Column({ default: '', type: 'text' })
   notes: string
+
+  @Column({ type: 'varchar', nullable: true })
+  title: string | null
 
   @ManyToOne(
     () => Couple,

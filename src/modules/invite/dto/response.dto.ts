@@ -1,6 +1,7 @@
+import { ApiProperty } from '@nestjs/swagger'
+
 import { InviteStatus } from '@/modules/invite/entity/invite.entity'
 import { UserSummaryDto } from '@/modules/user/dto/response.dto'
-import { ApiProperty } from '@nestjs/swagger'
 
 export class InviteDto {
   @ApiProperty({ format: 'uuid' })

@@ -14,11 +14,13 @@ export class EnvValidator {
 
   private static readInteger(config: Environment, key: string, defaultValue: number) {
     const rawValue = config[key]
+
     if (rawValue === undefined || rawValue === '') {
       return defaultValue
     }
 
     const value = Number(rawValue)
+
     if (!Number.isInteger(value) || value <= 0) {
       throw new Error(`${key} must be a positive integer`)
     }
@@ -28,6 +30,7 @@ export class EnvValidator {
 
   private static readString(config: Environment, key: string, defaultValue: string) {
     const value = config[key]
+
     return typeof value === 'string' && value.trim() !== '' ? value : defaultValue
   }
 }

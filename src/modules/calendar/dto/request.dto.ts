@@ -1,24 +1,26 @@
 import {
+  IsArray,
+  IsEnum,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MaxLength,
+  ValidateIf,
+  ValidateNested
+} from 'class-validator'
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
+import { Transform, Type } from 'class-transformer'
+
+import {
   CalendarActivityType,
   CalendarFlowLevel,
   CalendarPeriodEvent,
   CalendarPeriodSymptom
 } from '@/modules/calendar/entity/calendar.enums'
-import {
-  IsArray,
-  IsDateString,
-  IsEnum,
-  IsOptional,
-  IsString,
-  Matches,
-  MaxLength,
-  ValidateNested
-} from 'class-validator'
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
-import { Type } from 'class-transformer'
+import { IsDateOnly } from '@/core/validation/is-date-only.decorator'
+import { ReferenceDateQueryDto } from '@/core/dto/reference-date-query.dto'
 
 const dateExample = '2026-05-28'
-const datePattern = /^\d{4}-\d{2}-\d{2}$/
 
 export class CalendarPeriodDetailsDto {
   @ApiProperty({ enum: CalendarPeriodEvent })
@@ -27,8 +29,7 @@ export class CalendarPeriodDetailsDto {
 
   @ApiPropertyOptional({ example: dateExample, format: 'date' })
   @IsOptional()
-  @IsDateString()
-  @Matches(datePattern)
+  @IsDateOnly()
   endDate?: string
 
   @ApiPropertyOptional({ enum: CalendarFlowLevel, nullable: true })
@@ -51,8 +52,7 @@ export class UpdateCalendarPeriodDetailsDto {
 
   @ApiPropertyOptional({ example: '2026-05-31', format: 'date' })
   @IsOptional()
-  @IsDateString()
-  @Matches(datePattern)
+  @IsDateOnly()
   endDate?: string
 
   @ApiPropertyOptional({ enum: CalendarFlowLevel, nullable: true })
@@ -69,16 +69,27 @@ export class UpdateCalendarPeriodDetailsDto {
 
 export class CreateCalendarEntryDto {
   @ApiProperty({ example: dateExample, format: 'date' })
-  @IsDateString()
-  @Matches(datePattern)
+  @IsDateOnly()
   date: string
 
   @ApiProperty({ enum: CalendarActivityType })
   @IsEnum(CalendarActivityType)
   type: CalendarActivityType
 
+  @ApiPropertyOptional({
+    example: 'Dinner',
+    maxLength: 1000,
+    description: 'Required for events; not accepted for notes or periods'
+  })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(1000)
+  title?: string
+
   @ApiPropertyOptional({ example: 'Mild cramps' })
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   @IsString()
   @MaxLength(1000)
   notes?: string
@@ -93,8 +104,7 @@ export class CreateCalendarEntryDto {
 export class UpdateCalendarEntryDto {
   @ApiPropertyOptional({ example: dateExample, format: 'date' })
   @IsOptional()
-  @IsDateString()
-  @Matches(datePattern)
+  @IsDateOnly()
   date?: string
 
   @ApiPropertyOptional({ enum: CalendarActivityType })
@@ -102,8 +112,16 @@ export class UpdateCalendarEntryDto {
   @IsEnum(CalendarActivityType)
   type?: CalendarActivityType
 
+  @ApiPropertyOptional({ example: 'Dinner', maxLength: 1000, description: 'Event title' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(1000)
+  title?: string
+
   @ApiPropertyOptional({ example: 'Updated notes' })
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   @IsString()
   @MaxLength(1000)
   notes?: string
@@ -115,16 +133,14 @@ export class UpdateCalendarEntryDto {
   period?: UpdateCalendarPeriodDetailsDto
 }
 
-export class ListCalendarEntriesDto {
+export class ListCalendarEntriesDto extends ReferenceDateQueryDto {
   @ApiPropertyOptional({ example: '2026-05-01', format: 'date' })
   @IsOptional()
-  @IsDateString()
-  @Matches(datePattern)
+  @IsDateOnly()
   startDate?: string
 
   @ApiPropertyOptional({ example: '2026-05-31', format: 'date' })
   @IsOptional()
-  @IsDateString()
-  @Matches(datePattern)
+  @IsDateOnly()
   endDate?: string
 }

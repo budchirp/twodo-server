@@ -1,6 +1,7 @@
+import { HttpStatus } from '@nestjs/common'
+
 import { ApiException } from '@/core/exception/api.exception'
 import { type User, UserGender } from '@/modules/user/entity/user.entity'
-import { HttpStatus } from '@nestjs/common'
 
 export function assertCoupleGenders(
   sender: Pick<User, 'gender'>,

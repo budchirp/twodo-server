@@ -1,6 +1,7 @@
 import { IsEnum, IsNotEmpty, IsString, MaxLength } from 'class-validator'
-import { UserGender } from '@/modules/user/entity/user.entity'
 import { ApiProperty } from '@nestjs/swagger'
+
+import { UserGender } from '@/modules/user/entity/user.entity'
 
 export class UpdateUserProfileDto {
   @ApiProperty({ example: 'Alex' })

@@ -1,5 +1,6 @@
-import { ApiValidationException } from '@/core/validation/api-validation.exception'
 import { ValidationPipe } from '@nestjs/common'
+
+import { ApiValidationException } from '@/core/validation/api-validation.exception'
 
 export function createApiValidationPipe(): ValidationPipe {
   return new ValidationPipe({

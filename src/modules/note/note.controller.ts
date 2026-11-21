@@ -5,18 +5,21 @@ import {
   ApiTags,
   ApiUnauthorizedResponse
 } from '@nestjs/swagger'
-import { Body, Controller, Delete, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common'
+
 import { ProfileCompletionGuard } from '@/modules/auth/guard/profile-completion.guard'
 import { ApiSuccessResponse } from '@/core/openapi/api-success-response.decorator'
 import { CreateNoteDto, UpdateNoteDto } from '@/modules/note/dto/request.dto'
 import { NoteService } from '@/modules/note/service/note.service'
-import type { AuthenticatedRequest } from '@/modules/auth/auth.types'
+import type { CoupleContext } from '@/modules/couple/couple.types'
+import { CurrentCouple } from '@/modules/couple/decorator/current-couple.decorator'
+import { CoupleGuard } from '@/modules/couple/guard/couple.guard'
 import { AuthGuard } from '@/modules/auth/guard/auth.guard'
 import { ApiErrorEnvelopeDto } from '@/core/openapi/api-response.dto'
 import { NoteDto } from '@/modules/note/dto/response.dto'
 
 @Controller('notes')
-@UseGuards(AuthGuard, ProfileCompletionGuard)
+@UseGuards(AuthGuard, ProfileCompletionGuard, CoupleGuard)
 @ApiTags('notes')
 @ApiBearerAuth()
 @ApiUnauthorizedResponse({ type: ApiErrorEnvelopeDto })
@@ -26,23 +29,26 @@ export class NoteController {
   @Get()
   @ApiOperation({ summary: 'List notes for the current couple' })
   @ApiSuccessResponse({ isArray: true, type: NoteDto })
-  listNotes(@Req() request: AuthenticatedRequest): Promise<NoteDto[]> {
-    return this.noteService.listNotes(request.auth.user)
+  listNotes(@CurrentCouple() context: CoupleContext): Promise<NoteDto[]> {
+    return this.noteService.listNotes(context)
   }
 
   @Post()
   @ApiOperation({ summary: 'Create a note for the current couple' })
   @ApiSuccessResponse({ status: 201, type: NoteDto })
-  createNote(@Req() request: AuthenticatedRequest, @Body() body: CreateNoteDto): Promise<NoteDto> {
-    return this.noteService.createNote(request.auth.user, body)
+  createNote(
+    @CurrentCouple() context: CoupleContext,
+    @Body() body: CreateNoteDto
+  ): Promise<NoteDto> {
+    return this.noteService.createNote(context, body)
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'Get a note by id' })
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiSuccessResponse({ type: NoteDto })
-  getNote(@Req() request: AuthenticatedRequest, @Param('id') id: string): Promise<NoteDto> {
-    return this.noteService.getNote(request.auth.user, id)
+  getNote(@CurrentCouple() context: CoupleContext, @Param('id') id: string): Promise<NoteDto> {
+    return this.noteService.getNote(context, id)
   }
 
   @Patch(':id')
@@ -50,18 +56,18 @@ export class NoteController {
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiSuccessResponse({ type: NoteDto })
   updateNote(
-    @Req() request: AuthenticatedRequest,
+    @CurrentCouple() context: CoupleContext,
     @Param('id') id: string,
     @Body() body: UpdateNoteDto
   ): Promise<NoteDto> {
-    return this.noteService.updateNote(request.auth.user, id, body)
+    return this.noteService.updateNote(context, id, body)
   }
 
   @Delete(':id')
   @ApiOperation({ summary: 'Delete a note by id' })
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiSuccessResponse()
-  deleteNote(@Req() request: AuthenticatedRequest, @Param('id') id: string): Promise<null> {
-    return this.noteService.deleteNote(request.auth.user, id)
+  deleteNote(@CurrentCouple() context: CoupleContext, @Param('id') id: string): Promise<null> {
+    return this.noteService.deleteNote(context, id)
   }
 }

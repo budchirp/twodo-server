@@ -1,18 +1,21 @@
+import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core'
+import { ConfigModule } from '@nestjs/config'
+import { Module } from '@nestjs/common'
+
 import { ApiResponseInterceptor } from '@/core/interceptor/api-response.interceptor'
 import { ApiExceptionFilter } from '@/core/filter/api-exception.filter'
 import { CalendarModule } from '@/modules/calendar/calendar.module'
 import { ServerModule } from '@/modules/server/server.module'
 import { CoupleModule } from '@/modules/couple/couple.module'
 import { InviteModule } from '@/modules/invite/invite.module'
-import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core'
+import { OverviewModule } from '@/modules/overview/overview.module'
+import { TaskModule } from '@/modules/task/task.module'
 import { NoteModule } from '@/modules/note/note.module'
 import { UserModule } from '@/modules/user/user.module'
 import { AuthModule } from '@/modules/auth/auth.module'
 import { EnvValidator } from '@/core/env/env.validator'
 import { I18nModule } from '@/core/i18n/i18n.module'
-import { ConfigModule } from '@nestjs/config'
 import { DbModule } from '@/core/db/db.module'
-import { Module } from '@nestjs/common'
 
 @Module({
   imports: [
@@ -28,6 +31,8 @@ import { Module } from '@nestjs/common'
     CoupleModule,
     InviteModule,
     NoteModule,
+    TaskModule,
+    OverviewModule,
     CalendarModule
   ],
   providers: [

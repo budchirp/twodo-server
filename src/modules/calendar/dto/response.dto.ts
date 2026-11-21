@@ -1,3 +1,5 @@
+import { ApiExtraModels, ApiProperty, ApiPropertyOptional, getSchemaPath } from '@nestjs/swagger'
+
 import {
   CalendarActivityType,
   CalendarFlowLevel,
@@ -6,7 +8,7 @@ import {
   PeriodPredictionReliability
 } from '@/modules/calendar/entity/calendar.enums'
 import { UserSummaryDto } from '@/modules/user/dto/response.dto'
-import { ApiProperty } from '@nestjs/swagger'
+import { TaskDto } from '@/modules/task/dto/response.dto'
 
 export class CalendarPeriodDetailsResponseDto {
   @ApiProperty({ enum: CalendarPeriodEvent })
@@ -29,14 +31,17 @@ export class CalendarEntryDto {
   @ApiProperty({ enum: CalendarActivityType })
   type: CalendarActivityType
 
-  @ApiProperty()
-  notes: string
+  @ApiPropertyOptional({ description: 'Event title' })
+  title?: string
 
-  @ApiProperty({ nullable: true, type: () => UserSummaryDto })
-  createdBy: UserSummaryDto | null
+  @ApiPropertyOptional({ description: 'Notes for a note or period entry' })
+  notes?: string
 
-  @ApiProperty({ nullable: true, type: () => CalendarPeriodDetailsResponseDto })
-  period: CalendarPeriodDetailsResponseDto | null
+  @ApiProperty({ type: () => UserSummaryDto })
+  createdBy: UserSummaryDto
+
+  @ApiPropertyOptional({ nullable: true, type: () => CalendarPeriodDetailsResponseDto })
+  period?: CalendarPeriodDetailsResponseDto | null
 
   @ApiProperty({ format: 'date-time' })
   createdAt: string
@@ -88,8 +93,10 @@ export class CycleHistoryDto {
 }
 
 export class PeriodPredictionDto {
-  @ApiProperty()
-  hasEnoughData: boolean
+  @ApiProperty({
+    description: 'True when predicted dates are available, including low-reliability estimates'
+  })
+  available: boolean
 
   @ApiProperty({ enum: PeriodPredictionReliability })
   reliability: PeriodPredictionReliability
@@ -100,11 +107,12 @@ export class PeriodPredictionDto {
   @ApiProperty({ nullable: true, type: () => DateWindowDto })
   ovulationWindow: DateWindowDto | null
 
-  @ApiProperty({ format: 'date', nullable: true, type: String })
-  expectedPeriodStartDate: string | null
-
-  @ApiProperty({ format: 'date', nullable: true, type: String })
-  expectedPeriodEndDate: string | null
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: 'Days until the predicted period starts; zero during its predicted window'
+  })
+  daysUntil: number | null
 
   @ApiProperty({ nullable: true, type: Number })
   cycleLengthDays: number | null
@@ -112,26 +120,11 @@ export class PeriodPredictionDto {
   @ApiProperty({ nullable: true, type: Number })
   periodDurationDays: number | null
 
-  @ApiProperty({ nullable: true, type: Number })
-  cycleLengthVariabilityDays: number | null
-
-  @ApiProperty({ nullable: true, type: Number })
-  predictionUncertaintyDays: number | null
-
-  @ApiProperty()
-  recentIrregularity: boolean
-
-  @ApiProperty()
-  basis: string
-
   @ApiProperty()
   disclaimer: string
 }
 
-export class CalendarPredictionSummaryDto {
-  @ApiProperty({ nullable: true, type: () => PeriodPredictionDto })
-  cyclePrediction: PeriodPredictionDto
-
+export class PeriodHistoryDto {
   @ApiProperty({ isArray: true, type: () => PeriodRangeDto })
   ranges: PeriodRangeDto[]
 
@@ -139,19 +132,57 @@ export class CalendarPredictionSummaryDto {
   cycles: CycleHistoryDto[]
 }
 
-export class PeriodTrackerSummaryDto {
-  @ApiProperty({ isArray: true, type: () => PeriodRangeDto })
-  ranges: PeriodRangeDto[]
+export class PeriodSummaryDto extends PeriodHistoryDto {
+  @ApiProperty({ format: 'date' })
+  date: string
 
-  @ApiProperty({ isArray: true, type: () => CycleHistoryDto })
-  cycles: CycleHistoryDto[]
+  @ApiProperty({ type: () => PeriodPredictionDto })
+  prediction: PeriodPredictionDto
+}
 
-  @ApiProperty({ nullable: true, type: Number })
-  averageCycleLengthDays: number | null
+export class CalendarProjectionDto extends DateWindowDto {
+  @ApiProperty({ enum: ['period', 'ovulation'] })
+  type: 'period' | 'ovulation'
 
-  @ApiProperty({ nullable: true, type: Number })
-  averagePeriodDurationDays: number | null
+  @ApiProperty()
+  label: string
 
-  @ApiProperty({ nullable: true, type: () => PeriodPredictionDto })
-  prediction: PeriodPredictionDto | null
+  @ApiProperty({ type: String, nullable: true, format: 'date' })
+  peakDate: string | null
+}
+
+export class CalendarTaskEntryDto {
+  @ApiProperty({ enum: ['task'] })
+  type: 'task'
+
+  @ApiProperty({ format: 'date' })
+  date: string
+
+  @ApiProperty({ type: () => TaskDto })
+  task: TaskDto
+}
+
+export type CalendarItem = CalendarEntryDto | CalendarTaskEntryDto
+
+@ApiExtraModels(CalendarEntryDto, CalendarTaskEntryDto)
+export class CalendarViewDto {
+  @ApiProperty({ format: 'date' })
+  date: string
+
+  @ApiProperty({
+    type: 'array',
+    items: {
+      oneOf: [CalendarEntryDto, CalendarTaskEntryDto].map((model) => ({
+        $ref: getSchemaPath(model)
+      })),
+      discriminator: { propertyName: 'type' }
+    }
+  })
+  entries: CalendarItem[]
+
+  @ApiProperty({ type: () => [CalendarProjectionDto] })
+  projections: CalendarProjectionDto[]
+
+  @ApiProperty({ type: () => PeriodPredictionDto })
+  prediction: PeriodPredictionDto
 }

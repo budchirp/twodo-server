@@ -6,6 +6,7 @@ export class CoupleMapper {
   static toCoupleResponse(couple: Couple): CoupleDto {
     return {
       id: couple.id,
+      relationshipStartDate: couple.relationshipStartDate,
       users: couple.members.map((member) => UserMapper.toUserSummary(member.user)),
       createdAt: couple.createdAt.toISOString(),
       updatedAt: couple.updatedAt.toISOString()

@@ -1,4 +1,5 @@
 const millisecondsPerDay = 24 * 60 * 60 * 1000
+
 const datePattern = /^\d{4}-\d{2}-\d{2}$/
 
 export function parseDateString(value: string): Date | null {
@@ -7,6 +8,7 @@ export function parseDateString(value: string): Date | null {
   }
 
   const [year, month, day] = value.split('-').map(Number)
+
   const date = new Date(Date.UTC(year, month - 1, day))
 
   return toDateString(date) === value ? date : null
@@ -14,16 +16,19 @@ export function parseDateString(value: string): Date | null {
 
 export function addDays(value: string, days: number): string {
   const date = parseDateString(value)
+
   if (!date) {
     return value
   }
 
   date.setUTCDate(date.getUTCDate() + days)
+
   return toDateString(date)
 }
 
 export function daysBetween(startDate: string, endDate: string): number {
   const start = parseDateString(startDate)
+
   const end = parseDateString(endDate)
 
   if (!start || !end) {
@@ -35,6 +40,7 @@ export function daysBetween(startDate: string, endDate: string): number {
 
 export function datesBetweenInclusive(startDate: string, endDate: string): string[] {
   const days = daysBetween(startDate, endDate)
+
   if (days < 0) {
     return []
   }

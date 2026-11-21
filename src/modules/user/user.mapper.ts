@@ -21,6 +21,7 @@ export class UserMapper {
       couple: couple
         ? {
             id: couple.id,
+            relationshipStartDate: couple.relationshipStartDate,
             users: couple.members.map((member) => UserMapper.toUserSummary(member.user)),
             createdAt: couple.createdAt.toISOString(),
             updatedAt: couple.updatedAt.toISOString()

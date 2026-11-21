@@ -1,7 +1,8 @@
 import { ApiExtraModels, ApiResponse, getSchemaPath } from '@nestjs/swagger'
-import { ApiSuccessEnvelopeDto } from '@/core/openapi/api-response.dto'
 import { applyDecorators } from '@nestjs/common'
 import type { Type } from '@nestjs/common'
+
+import { ApiSuccessEnvelopeDto } from '@/core/openapi/api-response.dto'
 
 type ApiSuccessResponseOptions = {
   description?: string

@@ -6,6 +6,7 @@ import {
   PrimaryColumn,
   UpdateDateColumn
 } from 'typeorm'
+
 import { CalendarEntry } from '@/modules/calendar/entity/calendar-entry.entity'
 import { CoupleMember } from '@/modules/couple/entity/couple-member.entity'
 import { Invite } from '@/modules/invite/entity/invite.entity'

@@ -1,8 +1,7 @@
 export enum CalendarActivityType {
   Note = 'note',
-  Ovulation = 'ovulation',
-  Period = 'period',
-  PeriodPrediction = 'period_prediction'
+  Event = 'event',
+  Period = 'period'
 }
 
 export enum CalendarPeriodEvent {

@@ -1,5 +1,6 @@
-import { UserGender } from '@/modules/user/entity/user.entity'
 import { ApiProperty } from '@nestjs/swagger'
+
+import { UserGender } from '@/modules/user/entity/user.entity'
 
 export class UserSummaryDto {
   @ApiProperty({ format: 'uuid' })
@@ -24,6 +25,9 @@ export class UserCoupleDto {
 
   @ApiProperty({ isArray: true, type: () => UserSummaryDto })
   users: UserSummaryDto[]
+
+  @ApiProperty({ format: 'date', nullable: true, type: String })
+  relationshipStartDate: string | null
 
   @ApiProperty({ format: 'date-time' })
   createdAt: string

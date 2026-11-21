@@ -1,4 +1,5 @@
 import { Column, Entity, Index, JoinColumn, OneToOne, PrimaryGeneratedColumn } from 'typeorm'
+
 import type {
   CalendarFlowLevel,
   CalendarPeriodEvent,

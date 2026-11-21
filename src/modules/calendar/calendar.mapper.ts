@@ -1,34 +1,33 @@
-import type {
-  CalendarEntryDto,
-  CalendarPeriodDetailsResponseDto
-} from '@/modules/calendar/dto/response.dto'
-import type { CalendarPeriodDetail } from '@/modules/calendar/entity/calendar-period-detail.entity'
+import type { CalendarEntryDto } from '@/modules/calendar/dto/response.dto'
 import type { CalendarEntry } from '@/modules/calendar/entity/calendar-entry.entity'
 import { UserMapper } from '@/modules/user/user.mapper'
+import { CalendarActivityType } from '@/modules/calendar/entity/calendar.enums'
 
 export class CalendarMapper {
   static toCalendarEntryResponse(entry: CalendarEntry): CalendarEntryDto {
-    return {
+    const response = {
       id: entry.id,
       date: entry.date,
       type: entry.type,
-      notes: entry.notes,
-      createdBy: entry.createdByUser ? UserMapper.toUserSummary(entry.createdByUser) : null,
-      period: entry.periodDetail
-        ? CalendarMapper.toPeriodDetailsResponse(entry.periodDetail)
-        : null,
-      createdAt: entry.createdAt ? entry.createdAt.toISOString() : new Date().toISOString(),
-      updatedAt: entry.updatedAt ? entry.updatedAt.toISOString() : new Date().toISOString()
+      createdBy: UserMapper.toUserSummary(entry.createdByUser),
+      createdAt: entry.createdAt.toISOString(),
+      updatedAt: entry.updatedAt.toISOString()
     }
-  }
 
-  private static toPeriodDetailsResponse(
-    detail: CalendarPeriodDetail
-  ): CalendarPeriodDetailsResponseDto {
+    if (entry.type === CalendarActivityType.Event) {
+      return { ...response, title: entry.title ?? '' }
+    }
+
     return {
-      event: detail.event,
-      flowLevel: detail.flowLevel,
-      symptoms: detail.symptoms ?? []
+      ...response,
+      notes: entry.notes,
+      period: entry.periodDetail
+        ? {
+            event: entry.periodDetail.event,
+            flowLevel: entry.periodDetail.flowLevel,
+            symptoms: entry.periodDetail.symptoms ?? []
+          }
+        : null
     }
   }
 }

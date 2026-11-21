@@ -1,9 +1,11 @@
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
-import { createApiValidationPipe } from '@/core/validation/api-validation.pipe'
-import { ConfigService } from '@nestjs/config'
-import { AppModule } from '@/modules/app.module'
-import { NestFactory } from '@nestjs/core'
 import 'reflect-metadata'
+
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
+import { ConfigService } from '@nestjs/config'
+import { NestFactory } from '@nestjs/core'
+
+import { createApiValidationPipe } from '@/core/validation/api-validation.pipe'
+import { AppModule } from '@/modules/app.module'
 
 async function main() {
   const app = await NestFactory.create(AppModule)
@@ -19,9 +21,11 @@ async function main() {
       .addBearerAuth()
       .build()
   )
+
   SwaggerModule.setup('docs', app, document)
 
   const config = app.get(ConfigService)
+
   await app.listen(config.getOrThrow<number>('PORT'))
 }
 

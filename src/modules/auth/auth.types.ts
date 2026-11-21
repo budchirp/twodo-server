@@ -1,5 +1,6 @@
-import type { User } from '@/modules/user/entity/user.entity'
 import type { Request } from 'express'
+
+import type { User } from '@/modules/user/entity/user.entity'
 
 export type ExternalAuthUser = {
   id: string

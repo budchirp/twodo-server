@@ -5,8 +5,9 @@ import {
   ApiTags,
   ApiUnauthorizedResponse
 } from '@nestjs/swagger'
-import { ProfileCompletionGuard } from '@/modules/auth/guard/profile-completion.guard'
 import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common'
+
+import { ProfileCompletionGuard } from '@/modules/auth/guard/profile-completion.guard'
 import { CreateInviteDto, HandleInviteDto } from '@/modules/invite/dto/request.dto'
 import { ApiSuccessResponse } from '@/core/openapi/api-success-response.decorator'
 import { InviteService } from '@/modules/invite/service/invite.service'

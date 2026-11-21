@@ -1,10 +1,11 @@
+import { TypeOrmModule } from '@nestjs/typeorm'
+import { Module } from '@nestjs/common'
+
 import { CoupleDomainModule } from '@/modules/couple/couple-domain.module'
 import { UserService } from '@/modules/user/service/user.service'
 import { UserController } from '@/modules/user/user.controller'
 import { AuthModule } from '@/modules/auth/auth.module'
 import { User } from '@/modules/user/entity/user.entity'
-import { TypeOrmModule } from '@nestjs/typeorm'
-import { Module } from '@nestjs/common'
 
 @Module({
   imports: [AuthModule, CoupleDomainModule, TypeOrmModule.forFeature([User])],

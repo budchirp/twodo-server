@@ -8,6 +8,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn
 } from 'typeorm'
+
 import { User } from '@/modules/user/entity/user.entity'
 
 export enum InviteStatus {
