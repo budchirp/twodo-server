@@ -35,14 +35,13 @@ export class AuthService {
     const controller = new AbortController()
 
     const timeout = setTimeout(
-      () => controller.abort(),
-      this.config.getOrThrow<number>('TIMEOUT_MS')
+      () => controller.abort(),5000
     )
 
     let response: Response
 
     try {
-      response = await fetch(`${this.config.getOrThrow<string>('API_URL')}/user`, {
+      response = await fetch(`${this.config.getOrThrow<string>('UNIBYTE_API_URL')}/user`, {
         headers: { Authorization: authorization },
         signal: controller.signal
       })

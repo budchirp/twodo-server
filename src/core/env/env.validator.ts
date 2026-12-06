@@ -5,10 +5,8 @@ export class EnvValidator {
     return {
       ...config,
       PORT: EnvValidator.readInteger(config, 'PORT', 8080),
-      API_URL: EnvValidator.readString(config, 'API_URL', 'http://localhost:8000'),
-      TIMEOUT_MS: EnvValidator.readInteger(config, 'TIMEOUT_MS', 5000),
       DB_PATH: EnvValidator.readString(config, 'DB_PATH', 'db.sqlite'),
-      NODE_ENV: EnvValidator.readString(config, 'NODE_ENV', 'development')
+      UNIBYTE_API_URL: EnvValidator.readString(config, 'UNIBYTE_API_URL', 'http://localhost:8000'),
     }
   }
 
