@@ -76,11 +76,8 @@ export class CoupleService {
 
         const coupleId = membership.coupleId
 
-        await manager.delete(CoupleMember, { id: membership.id })
-
-        if ((await manager.count(CoupleMember, { where: { coupleId } })) === 0) {
-          await manager.delete(Couple, { id: coupleId })
-        }
+        await manager.delete(CoupleMember, { coupleId })
+        await manager.delete(Couple, { id: coupleId })
       })
     } catch (error) {
       logError(CoupleService.name, error)
