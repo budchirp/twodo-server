@@ -50,9 +50,9 @@ export class Task {
   @JoinColumn({ name: 'assigned_to_user_id', referencedColumnName: 'userId' })
   assignee: CoupleMember | null
 
-  @CreateDateColumn({ name: 'created_at', type: 'datetime' })
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date
 
-  @UpdateDateColumn({ name: 'updated_at', type: 'datetime' })
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
   updatedAt: Date
 }

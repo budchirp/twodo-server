@@ -1,45 +1,23 @@
-import { existsSync } from 'node:fs'
-import { rm } from 'node:fs/promises'
-
 import { ConfigService } from '@nestjs/config'
 import { TypeOrmModule } from '@nestjs/typeorm'
 import { Module } from '@nestjs/common'
 
-import { CalendarEvents1795219200000 } from '@/core/db/migrations/1795219200000-calendar-events'
 import { entities } from '@/core/db/entities'
-
-const sidecars = {
-  journals: ['-wal', '-shm', '-journal']
-}
-
-async function clearJournals(database: string): Promise<void> {
-  if (database === ':memory:' || existsSync(database)) {
-    return
-  }
-
-  await Promise.all(sidecars.journals.map((suffix) => rm(`${database}${suffix}`, { force: true })))
-}
 
 @Module({
   imports: [
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: async (config: ConfigService) => {
-        const database = config.getOrThrow<string>('DB_PATH')
-
-        await clearJournals(database)
-
-        return {
-          type: 'better-sqlite3',
-          database,
-          timeout: 10000,
-          enableWAL: true,
-          entities,
-          migrations: [CalendarEvents1795219200000],
-          migrationsRun: true,
-          synchronize: true
-        }
-      }
+      useFactory: (config: ConfigService) => ({
+        type: 'postgres',
+        host: config.getOrThrow<string>('DB_HOST'),
+        port: config.getOrThrow<number>('DB_PORT'),
+        username: config.getOrThrow<string>('DB_USER'),
+        password: config.getOrThrow<string>('DB_PASSWORD'),
+        database: config.getOrThrow<string>('DB_NAME'),
+        entities,
+        synchronize: true
+      })
     })
   ]
 })

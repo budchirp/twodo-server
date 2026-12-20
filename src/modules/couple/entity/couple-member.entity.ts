@@ -40,6 +40,6 @@ export class CoupleMember {
   @JoinColumn({ name: 'user_id' })
   user: User
 
-  @CreateDateColumn({ name: 'joined_at', type: 'datetime' })
+  @CreateDateColumn({ name: 'joined_at', type: 'timestamptz' })
   joinedAt: Date
 }

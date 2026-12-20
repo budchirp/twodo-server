@@ -1,10 +1,9 @@
-import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core'
+import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core'
 import { ConfigModule } from '@nestjs/config'
 import { Module } from '@nestjs/common'
 
 import { ApiResponseInterceptor } from '@/core/interceptor/api-response.interceptor'
 import { ApiExceptionFilter } from '@/core/filter/api-exception.filter'
-import { DatabaseGuard } from '@/core/db/database.guard'
 import { CalendarModule } from '@/modules/calendar/calendar.module'
 import { ServerModule } from '@/modules/server/server.module'
 import { CoupleModule } from '@/modules/couple/couple.module'
@@ -37,10 +36,6 @@ import { DbModule } from '@/core/db/db.module'
     CalendarModule
   ],
   providers: [
-    {
-      provide: APP_GUARD,
-      useClass: DatabaseGuard
-    },
     {
       provide: APP_FILTER,
       useClass: ApiExceptionFilter

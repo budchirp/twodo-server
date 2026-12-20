@@ -26,7 +26,11 @@ export function validateEnv(config: Environment) {
   return {
     ...config,
     PORT: readInteger(config, 'PORT', 8080),
-    DB_PATH: readString(config, 'DB_PATH', 'db.sqlite'),
+    DB_HOST: readString(config, 'DB_HOST', 'localhost'),
+    DB_PORT: readInteger(config, 'DB_PORT', 5432),
+    DB_USER: readString(config, 'DB_USER', 'postgres'),
+    DB_PASSWORD: readString(config, 'DB_PASSWORD', ''),
+    DB_NAME: readString(config, 'DB_NAME', 'twodo'),
     UNIBYTE_API_URL: readString(config, 'UNIBYTE_API_URL', 'http://localhost:8000')
   }
 }
