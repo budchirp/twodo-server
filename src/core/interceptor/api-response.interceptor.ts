@@ -5,7 +5,6 @@ import type { Observable } from 'rxjs'
 import { map } from 'rxjs'
 
 import { I18nService } from '@/core/i18n/i18n.service'
-import { slugify } from '@/core/util/slugify'
 
 @Injectable()
 export class ApiResponseInterceptor implements NestInterceptor {
@@ -17,7 +16,7 @@ export class ApiResponseInterceptor implements NestInterceptor {
     return next.handle().pipe(
       map((data) => ({
         error: false,
-        code: slugify('success'),
+        code: 'success',
         message: this.i18n.translate('success', request.headers['accept-language']),
         data: data ?? null
       }))

@@ -5,10 +5,11 @@ import type { Repository } from 'typeorm'
 import type { ExternalAuthUser } from '@/modules/auth/auth.types'
 import { CoupleMembershipService } from '@/modules/couple/service/couple-membership.service'
 import { isUserGender } from '@/modules/user/util/user-profile.util'
-import { User } from '@/modules/user/entity/user.entity'
 import type { UpdateUserProfileDto } from '@/modules/user/dto/request.dto'
 import { ApiException } from '@/core/exception/api.exception'
+import { logError } from '@/core/util/error.util'
 import type { UserDto } from '@/modules/user/dto/response.dto'
+import { User } from '@/modules/user/entity/user.entity'
 import { UserMapper } from '@/modules/user/user.mapper'
 
 @Injectable()
@@ -22,62 +23,72 @@ export class UserService {
   async initialize(externalUser: ExternalAuthUser): Promise<UserDto> {
     const user = this.users.create({
       id: externalUser.id,
-      ...this.externalProfileDetails(externalUser)
+      ...this.profile(externalUser)
     })
 
     try {
       await this.users.save(user)
-    } catch {
-      throw new ApiException('error.user_init_failed', HttpStatus.INTERNAL_SERVER_ERROR)
+    } catch (error) {
+      logError(UserService.name, error)
+
+      throw new ApiException(
+        'error.user_init_failed',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+        null,
+        error
+      )
     }
 
-    return this.getCurrentUser(await this.users.findOneOrFail({ where: { id: externalUser.id } }))
+    return this.get(await this.users.findOne({ where: { id: externalUser.id } }))
   }
 
-  async refreshCurrentUserProfile(externalUser: ExternalAuthUser): Promise<UserDto> {
+  async refresh(externalUser: ExternalAuthUser): Promise<UserDto> {
     const user = await this.users.findOne({ where: { id: externalUser.id } })
 
     if (!user) {
       throw new ApiException('error.user_not_found', HttpStatus.NOT_FOUND)
     }
 
-    try {
-      const result = await this.users.update(user.id, this.externalProfileDetails(externalUser))
+    const result = await this.users
+      .update(user.id, this.profile(externalUser))
+      .catch((error: unknown) => {
+        logError(UserService.name, error)
 
-      if (!result.affected) {
-        throw new ApiException('error.user_not_found', HttpStatus.NOT_FOUND)
-      }
-    } catch (error) {
-      if (error instanceof ApiException) {
-        throw error
-      }
+        throw new ApiException(
+          'error.user_refresh_failed',
+          HttpStatus.INTERNAL_SERVER_ERROR,
+          null,
+          error
+        )
+      })
 
-      throw new ApiException('error.user_refresh_failed', HttpStatus.INTERNAL_SERVER_ERROR)
+    if (!result.affected) {
+      throw new ApiException('error.user_not_found', HttpStatus.NOT_FOUND)
     }
 
-    return this.getCurrentUser(await this.users.findOne({ where: { id: user.id } }))
+    return this.get(await this.users.findOne({ where: { id: user.id } }))
   }
 
-  private externalProfileDetails(externalUser: ExternalAuthUser) {
+  private profile(external: ExternalAuthUser) {
     return {
-      username: externalUser.username,
-      name: externalUser.profile.name?.trim() || externalUser.username,
-      picture: externalUser.profile.picture ?? null,
-      gender: isUserGender(externalUser.profile.gender) ? externalUser.profile.gender : null
+      username: external.username,
+      name: external.profile.name?.trim() || external.username,
+      picture: external.profile.picture ?? null,
+      gender: isUserGender(external.profile.gender) ? external.profile.gender : null
     }
   }
 
-  async getCurrentUser(user: User | null): Promise<UserDto> {
+  async get(user: User | null): Promise<UserDto> {
     if (!user) {
       throw new ApiException('error.user_not_found', HttpStatus.NOT_FOUND)
     }
 
-    const membership = await this.memberships.findForUser(user.id, true)
+    const membership = await this.memberships.lookup(user.id, true)
 
-    return UserMapper.toUserResponse(user, membership?.couple ?? null)
+    return UserMapper.toDto(user, membership?.couple ?? null)
   }
 
-  async updateCurrentUserProfile(user: User | null, body: UpdateUserProfileDto): Promise<UserDto> {
+  async update(user: User | null, body: UpdateUserProfileDto): Promise<UserDto> {
     if (!user) {
       throw new ApiException('error.user_not_found', HttpStatus.NOT_FOUND)
     }
@@ -96,6 +107,6 @@ export class UserService {
 
     user.gender = body.gender
 
-    return this.getCurrentUser(await this.users.save(user))
+    return this.get(await this.users.save(user))
   }
 }

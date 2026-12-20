@@ -1,11 +1,18 @@
 import { Injectable } from '@nestjs/common'
 
-import { I18nService } from '@/core/i18n/i18n.service'
 import { addDays, daysBetween } from '@/core/util/date.util'
 import type {
   CalendarProjectionDto,
   PeriodPredictionDto
 } from '@/modules/calendar/dto/response.dto'
+import { I18nService } from '@/core/i18n/i18n.service'
+
+const offsets = {
+  lookaheadDays: 19,
+  ovulationOffsetDays: 14,
+  ovulationWindowStartDays: 5,
+  ovulationWindowEndDays: 1
+}
 
 @Injectable()
 export class CalendarProjectionService {
@@ -28,27 +35,25 @@ export class CalendarProjectionService {
 
     const projections: CalendarProjectionDto[] = []
 
-    const cycleLength = prediction.cycleLengthDays
+    const cycle = prediction.cycleLengthDays
 
     let start = prediction.nextPeriodWindow.startDate
-    // Skip whole cycles before the requested window; retain a potentially overlapping period.
-    const skip = Math.max(
+
+    const skipped = Math.max(
       0,
-      Math.floor(
-        daysBetween(addDays(start, prediction.periodDurationDays - 1), startDate) / cycleLength
-      )
+      Math.floor(daysBetween(addDays(start, prediction.periodDurationDays - 1), startDate) / cycle)
     )
 
-    start = addDays(start, skip * cycleLength)
-    // A period just after the viewport can still have an ovulation window inside it.
-    while (start <= addDays(endDate, 19)) {
+    start = addDays(start, skipped * cycle)
+
+    while (start <= addDays(endDate, offsets.lookaheadDays)) {
       const end = addDays(start, prediction.periodDurationDays - 1)
 
-      const peak = addDays(start, -14)
+      const peak = addDays(start, -offsets.ovulationOffsetDays)
 
-      const ovulationStart = addDays(peak, -5)
+      const ovulationStart = addDays(peak, -offsets.ovulationWindowStartDays)
 
-      const ovulationEnd = addDays(peak, 1)
+      const ovulationEnd = addDays(peak, offsets.ovulationWindowEndDays)
 
       if (start <= endDate && end >= startDate) {
         projections.push({
@@ -70,7 +75,7 @@ export class CalendarProjectionService {
         })
       }
 
-      start = addDays(start, cycleLength)
+      start = addDays(start, cycle)
     }
 
     return projections.sort(

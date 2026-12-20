@@ -2,7 +2,7 @@ import { ValidationPipe } from '@nestjs/common'
 
 import { ApiValidationException } from '@/core/validation/api-validation.exception'
 
-export function createApiValidationPipe(): ValidationPipe {
+export function createValidationPipe(): ValidationPipe {
   return new ValidationPipe({
     forbidNonWhitelisted: true,
     transform: true,

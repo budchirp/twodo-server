@@ -20,14 +20,12 @@ import {
 import { IsDateOnly } from '@/core/validation/is-date-only.decorator'
 import { ReferenceDateQueryDto } from '@/core/dto/reference-date-query.dto'
 
-const dateExample = '2026-05-28'
-
 export class CalendarPeriodDetailsDto {
   @ApiProperty({ enum: CalendarPeriodEvent })
   @IsEnum(CalendarPeriodEvent)
   event: CalendarPeriodEvent
 
-  @ApiPropertyOptional({ example: dateExample, format: 'date' })
+  @ApiPropertyOptional({ example: '2026-05-28', format: 'date' })
   @IsOptional()
   @IsDateOnly()
   endDate?: string
@@ -68,7 +66,7 @@ export class UpdateCalendarPeriodDetailsDto {
 }
 
 export class CreateCalendarEntryDto {
-  @ApiProperty({ example: dateExample, format: 'date' })
+  @ApiProperty({ example: '2026-05-28', format: 'date' })
   @IsDateOnly()
   date: string
 
@@ -102,7 +100,7 @@ export class CreateCalendarEntryDto {
 }
 
 export class UpdateCalendarEntryDto {
-  @ApiPropertyOptional({ example: dateExample, format: 'date' })
+  @ApiPropertyOptional({ example: '2026-05-28', format: 'date' })
   @IsOptional()
   @IsDateOnly()
   date?: string

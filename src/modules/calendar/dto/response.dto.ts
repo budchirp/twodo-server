@@ -162,7 +162,7 @@ export class CalendarTaskEntryDto {
   task: TaskDto
 }
 
-export type CalendarItem = CalendarEntryDto | CalendarTaskEntryDto
+export type ItemDto = CalendarEntryDto | CalendarTaskEntryDto
 
 @ApiExtraModels(CalendarEntryDto, CalendarTaskEntryDto)
 export class CalendarViewDto {
@@ -178,7 +178,7 @@ export class CalendarViewDto {
       discriminator: { propertyName: 'type' }
     }
   })
-  entries: CalendarItem[]
+  entries: ItemDto[]
 
   @ApiProperty({ type: () => [CalendarProjectionDto] })
   projections: CalendarProjectionDto[]

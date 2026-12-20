@@ -1,57 +1,58 @@
-const millisecondsPerDay = 24 * 60 * 60 * 1000
+const settings = {
+  millisecondsPerDay: 24 * 60 * 60 * 1000,
+  pattern: /^\d{4}-\d{2}-\d{2}$/
+}
 
-const datePattern = /^\d{4}-\d{2}-\d{2}$/
-
-export function parseDateString(value: string): Date | null {
-  if (!datePattern.test(value)) {
+export function parseDate(value: string): Date | null {
+  if (!settings.pattern.test(value)) {
     return null
   }
 
-  const [year, month, day] = value.split('-').map(Number)
+  const [year, month, date] = value.split('-').map(Number)
 
-  const date = new Date(Date.UTC(year, month - 1, day))
+  const parsed = new Date(Date.UTC(year, month - 1, date))
 
-  return toDateString(date) === value ? date : null
+  return formatDate(parsed) === value ? parsed : null
 }
 
-export function addDays(value: string, days: number): string {
-  const date = parseDateString(value)
+export function addDays(value: string, amount: number): string {
+  const date = parseDate(value)
 
   if (!date) {
     return value
   }
 
-  date.setUTCDate(date.getUTCDate() + days)
+  date.setUTCDate(date.getUTCDate() + amount)
 
-  return toDateString(date)
+  return formatDate(date)
 }
 
-export function daysBetween(startDate: string, endDate: string): number {
-  const start = parseDateString(startDate)
+export function daysBetween(start: string, end: string): number {
+  const from = parseDate(start)
 
-  const end = parseDateString(endDate)
+  const to = parseDate(end)
 
-  if (!start || !end) {
+  if (!from || !to) {
     return 0
   }
 
-  return Math.round((end.getTime() - start.getTime()) / millisecondsPerDay)
+  return Math.round((to.getTime() - from.getTime()) / settings.millisecondsPerDay)
 }
 
-export function datesBetweenInclusive(startDate: string, endDate: string): string[] {
-  const days = daysBetween(startDate, endDate)
+export function datesBetween(start: string, end: string): string[] {
+  const days = daysBetween(start, end)
 
   if (days < 0) {
     return []
   }
 
-  return Array.from({ length: days + 1 }, (_, index) => addDays(startDate, index))
+  return Array.from({ length: days + 1 }, (_, index) => addDays(start, index))
 }
 
-export function toDateString(date: Date): string {
+function formatDate(date: Date): string {
   return date.toISOString().slice(0, 10)
 }
 
-export function todayDateString(): string {
-  return toDateString(new Date())
+export function today(): string {
+  return formatDate(new Date())
 }

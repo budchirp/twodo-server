@@ -5,9 +5,9 @@ import type { Repository } from 'typeorm'
 import type { CreateNoteDto, UpdateNoteDto } from '@/modules/note/dto/request.dto'
 import { ApiException } from '@/core/exception/api.exception'
 import type { CoupleContext } from '@/modules/couple/couple.types'
-import { Note } from '@/modules/note/entity/note.entity'
 import type { NoteDto } from '@/modules/note/dto/response.dto'
 import { NoteMapper } from '@/modules/note/note.mapper'
+import { Note } from '@/modules/note/entity/note.entity'
 
 @Injectable()
 export class NoteService {
@@ -16,33 +16,33 @@ export class NoteService {
     private readonly notes: Repository<Note>
   ) {}
 
-  async listNotes(context: CoupleContext): Promise<NoteDto[]> {
+  async list(context: CoupleContext): Promise<NoteDto[]> {
     return (
       await this.notes.find({
         where: { coupleId: context.couple.id },
         order: { createdAt: 'DESC', id: 'DESC' }
       })
-    ).map(NoteMapper.toNoteResponse)
+    ).map(NoteMapper.toDto)
   }
 
-  async createNote(context: CoupleContext, body: CreateNoteDto): Promise<NoteDto> {
-    const note = await this.notes.save(
-      this.notes.create({
-        coupleId: context.couple.id,
-        title: body.title,
-        content: body.content ?? ''
-      })
+  async create(context: CoupleContext, body: CreateNoteDto): Promise<NoteDto> {
+    return NoteMapper.toDto(
+      await this.notes.save(
+        this.notes.create({
+          coupleId: context.couple.id,
+          title: body.title,
+          content: body.content ?? ''
+        })
+      )
     )
-
-    return NoteMapper.toNoteResponse(note)
   }
 
-  async getNote(context: CoupleContext, id: string): Promise<NoteDto> {
-    return NoteMapper.toNoteResponse(await this.noteForCouple(id, context.couple.id))
+  async get(context: CoupleContext, id: string): Promise<NoteDto> {
+    return NoteMapper.toDto(await this.locate(id, context.couple.id))
   }
 
-  async updateNote(context: CoupleContext, id: string, body: UpdateNoteDto): Promise<NoteDto> {
-    const note = await this.noteForCouple(id, context.couple.id)
+  async update(context: CoupleContext, id: string, body: UpdateNoteDto): Promise<NoteDto> {
+    const note = await this.locate(id, context.couple.id)
 
     if (body.title !== undefined) {
       note.title = body.title
@@ -52,18 +52,16 @@ export class NoteService {
       note.content = body.content
     }
 
-    return NoteMapper.toNoteResponse(await this.notes.save(note))
+    return NoteMapper.toDto(await this.notes.save(note))
   }
 
-  async deleteNote(context: CoupleContext, id: string): Promise<null> {
-    const note = await this.noteForCouple(id, context.couple.id)
-
-    await this.notes.remove(note)
+  async delete(context: CoupleContext, id: string): Promise<null> {
+    await this.notes.remove(await this.locate(id, context.couple.id))
 
     return null
   }
 
-  async getOverview(
+  async overview(
     context: CoupleContext | null
   ): Promise<{ totalCount: number; recentlyUpdated: NoteDto[] }> {
     if (!context) {
@@ -81,10 +79,10 @@ export class NoteService {
       })
     ])
 
-    return { totalCount, recentlyUpdated: notes.map(NoteMapper.toNoteResponse) }
+    return { totalCount, recentlyUpdated: notes.map(NoteMapper.toDto) }
   }
 
-  private async noteForCouple(id: string, coupleId: string): Promise<Note> {
+  private async locate(id: string, coupleId: string): Promise<Note> {
     const note = await this.notes.findOne({ where: { id, coupleId } })
 
     if (!note) {

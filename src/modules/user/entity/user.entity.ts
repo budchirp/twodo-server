@@ -53,7 +53,7 @@ export class User {
 
   @OneToMany(
     () => CalendarEntry,
-    (entry) => entry.createdByUser
+    (entry) => entry.creator
   )
   calendarEntries: CalendarEntry[]
 

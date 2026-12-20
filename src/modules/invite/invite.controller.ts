@@ -22,34 +22,31 @@ import { InviteDto } from '@/modules/invite/dto/response.dto'
 @ApiBearerAuth()
 @ApiUnauthorizedResponse({ type: ApiErrorEnvelopeDto })
 export class InviteController {
-  constructor(private readonly inviteService: InviteService) {}
+  constructor(private readonly service: InviteService) {}
 
   @Get()
   @ApiOperation({ summary: 'List sent and received invites' })
   @ApiSuccessResponse({ isArray: true, type: InviteDto })
-  listInvites(@Req() request: AuthenticatedRequest): Promise<InviteDto[]> {
-    return this.inviteService.listInvites(request.auth.user)
+  list(@Req() request: AuthenticatedRequest): Promise<InviteDto[]> {
+    return this.service.list(request.auth.user)
   }
 
   @Post()
   @ApiOperation({ summary: 'Create an invite between male and female users' })
   @ApiSuccessResponse({ status: 201, type: InviteDto })
-  createInvite(
-    @Req() request: AuthenticatedRequest,
-    @Body() body: CreateInviteDto
-  ): Promise<InviteDto> {
-    return this.inviteService.createInvite(request.auth.user, body)
+  create(@Req() request: AuthenticatedRequest, @Body() body: CreateInviteDto): Promise<InviteDto> {
+    return this.service.create(request.auth.user, body)
   }
 
   @Patch(':id')
   @ApiOperation({ summary: 'Accept or reject an invite' })
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiSuccessResponse()
-  handleInvite(
+  handle(
     @Req() request: AuthenticatedRequest,
     @Param('id') id: string,
     @Body() body: HandleInviteDto
   ): Promise<null> {
-    return this.inviteService.handleInvite(request.auth.user, id, body)
+    return this.service.handle(request.auth.user, id, body)
   }
 }

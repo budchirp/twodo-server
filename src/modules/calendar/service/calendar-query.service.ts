@@ -2,20 +2,21 @@ import { HttpStatus, Injectable } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
 import { Between, type Repository } from 'typeorm'
 
+import { CalendarActivityType } from '@/modules/calendar/entity/calendar.enums'
 import { ApiException } from '@/core/exception/api.exception'
-import { addDays, daysBetween, parseDateString, todayDateString } from '@/core/util/date.util'
+import { addDays, daysBetween, parseDate, today } from '@/core/util/date.util'
 import type { CoupleContext } from '@/modules/couple/couple.types'
-import { CalendarEntry } from '@/modules/calendar/entity/calendar-entry.entity'
 import type { ListCalendarEntriesDto } from '@/modules/calendar/dto/request.dto'
 import type {
   CalendarEntryDto,
-  CalendarItem,
+  ItemDto,
   CalendarViewDto
 } from '@/modules/calendar/dto/response.dto'
 import { CalendarMapper } from '@/modules/calendar/calendar.mapper'
 import { CalendarProjectionService } from '@/modules/calendar/service/calendar-projection.service'
 import { PeriodQueryService } from '@/modules/calendar/service/period-query.service'
 import { TaskService } from '@/modules/task/service/task.service'
+import { CalendarEntry } from '@/modules/calendar/entity/calendar-entry.entity'
 
 @Injectable()
 export class CalendarQueryService {
@@ -26,21 +27,21 @@ export class CalendarQueryService {
     private readonly tasks: TaskService
   ) {}
 
-  async getView(
+  async view(
     context: CoupleContext,
     query: ListCalendarEntriesDto,
     language?: string | string[]
   ): Promise<CalendarViewDto> {
-    const date = query.date ?? todayDateString()
+    const date = query.date ?? today()
 
     const startDate = query.startDate ?? date
 
     const endDate = query.endDate ?? addDays(startDate, 30)
 
     const [entries, tasks, summary] = await Promise.all([
-      this.listSaved(context, startDate, endDate),
-      this.tasks.listDated(context, startDate, endDate),
-      this.periods.getSummary(context, date, language)
+      this.list(context, startDate, endDate),
+      this.tasks.dated(context, startDate, endDate),
+      this.periods.summary(context, date, language)
     ])
 
     return {
@@ -52,21 +53,21 @@ export class CalendarQueryService {
         (a, b) =>
           a.date.localeCompare(b.date) ||
           a.type.localeCompare(b.type) ||
-          this.entryId(a).localeCompare(this.entryId(b))
+          this.identifier(a).localeCompare(this.identifier(b))
       ),
       prediction: summary.prediction,
       projections: this.projections.project(summary.prediction, startDate, endDate, language)
     }
   }
 
-  async listSaved(
+  async list(
     context: CoupleContext,
     startDate: string,
     endDate: string
   ): Promise<CalendarEntryDto[]> {
     if (
-      !parseDateString(startDate) ||
-      !parseDateString(endDate) ||
+      !parseDate(startDate) ||
+      !parseDate(endDate) ||
       startDate > endDate ||
       daysBetween(startDate, endDate) > 366
     ) {
@@ -75,40 +76,42 @@ export class CalendarQueryService {
 
     const entries = await this.entries.find({
       where: { coupleId: context.couple.id, date: Between(startDate, endDate) },
-      relations: { createdByUser: true, periodDetail: true },
+      relations: { creator: true, period: true },
       order: { date: 'ASC', createdAt: 'ASC', id: 'ASC' }
     })
 
-    return entries.map(CalendarMapper.toCalendarEntryResponse)
+    return entries.map(CalendarMapper.toDto)
   }
 
-  async getEntry(context: CoupleContext, id: string): Promise<CalendarEntryDto> {
+  async get(context: CoupleContext, id: string): Promise<CalendarEntryDto> {
     const entry = await this.entries.findOne({
       where: { id, coupleId: context.couple.id },
-      relations: { createdByUser: true, periodDetail: true }
+      relations: { creator: true, period: true }
     })
 
     if (!entry) {
       throw new ApiException('error.calendar_entry_not_found', HttpStatus.NOT_FOUND)
     }
 
-    return CalendarMapper.toCalendarEntryResponse(entry)
+    return CalendarMapper.toDto(entry)
   }
 
-  async getOverview(context: CoupleContext | null, date: string, windowEnd: string) {
+  async overview(context: CoupleContext | null, date: string, windowEnd: string) {
     if (!context) {
       return { todayEntries: [], upcomingEvents: [] }
     }
 
-    const entries = await this.listSaved(context, date, windowEnd)
+    const entries = await this.list(context, date, windowEnd)
 
     return {
       todayEntries: entries.filter((entry) => entry.date === date),
-      upcomingEvents: entries.filter((entry) => entry.date > date).slice(0, 5)
+      upcomingEvents: entries
+        .filter((entry) => entry.type === CalendarActivityType.Event && entry.date > date)
+        .slice(0, 5)
     }
   }
 
-  private entryId(entry: CalendarItem): string {
+  private identifier(entry: ItemDto): string {
     return entry.type === 'task' ? entry.task.id : entry.id
   }
 }

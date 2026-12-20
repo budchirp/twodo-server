@@ -11,33 +11,32 @@ const messages: Record<Language, Record<MessageKey, string>> = { en, tr }
 
 @Injectable()
 export class I18nService {
-  translate(key: string, acceptLanguage?: string | string[]): string {
-    const language = this.languageFromHeader(acceptLanguage)
-
+  translate(key: string, header?: string | string[]): string {
     if (!Object.hasOwn(messages.en, key)) {
-      return messages[language]['error.internal_server_error']
+      return messages[this.language(header)]['error.internal_server_error']
     }
 
-    return messages[language][key as MessageKey]
+    return messages[this.language(header)][key as MessageKey]
   }
 
-  private languageFromHeader(acceptLanguage?: string | string[]): Language {
-    const raw = Array.isArray(acceptLanguage) ? acceptLanguage.join(',') : acceptLanguage
+  private language(header?: string | string[]): Language {
+    const value = Array.isArray(header) ? header.join(',') : (header ?? '')
 
-    const preferences = (raw ?? '')
+    const preferences = value
       .split(',')
-      .map((entry) => {
-        const [tag, ...parameters] = entry.trim().toLowerCase().split(';')
+      .map((entry, index) => {
+        const [rawTag, ...parameters] = entry.trim().toLowerCase().split(';')
 
         const quality = parameters.find((parameter) => parameter.trim().startsWith('q='))
 
         return {
-          tag: tag.trim(),
-          weight: quality === undefined ? 1 : Number(quality.trim().slice(2))
+          tag: rawTag.trim(),
+          weight: quality === undefined ? 1 : Number(quality.trim().slice(2)),
+          index
         }
       })
       .filter(({ weight }) => Number.isFinite(weight) && weight > 0 && weight <= 1)
-      .sort((a, b) => b.weight - a.weight)
+      .sort((a, b) => b.weight - a.weight || a.index - b.index)
 
     for (const { tag } of preferences) {
       const language = tag.split('-')[0]

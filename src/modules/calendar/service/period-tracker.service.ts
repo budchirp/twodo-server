@@ -9,23 +9,23 @@ import type { CycleHistoryDto, PeriodRangeDto } from '@/modules/calendar/dto/res
 import type { CalendarEntry } from '@/modules/calendar/entity/calendar-entry.entity'
 import { daysBetween } from '@/core/util/date.util'
 
-type PeriodRangeBuilder = {
+type Accumulator = {
   startDate: string
   endDate: string
-  hasEnd: boolean
+  complete: boolean
   flowLevels: Set<CalendarFlowLevel>
   symptoms: Set<CalendarPeriodSymptom>
 }
 
 @Injectable()
 export class PeriodTrackerService {
-  buildPeriodRanges(entries: CalendarEntry[]): PeriodRangeDto[] {
+  ranges(entries: CalendarEntry[]): PeriodRangeDto[] {
     const ranges: PeriodRangeDto[] = []
 
-    let current: PeriodRangeBuilder | null = null
+    let current: Accumulator | null = null
 
     for (const entry of entries) {
-      const detail = entry.periodDetail
+      const detail = entry.period
 
       if (!detail) {
         continue
@@ -33,37 +33,37 @@ export class PeriodTrackerService {
 
       if (detail.event === CalendarPeriodEvent.Start) {
         if (current) {
-          ranges.push(this.toPeriodRange(current))
+          ranges.push(this.toDto(current))
         }
 
-        current = this.createPeriodRange(entry.date)
+        current = this.create(entry.date)
       }
 
       if (!current) {
-        current = this.createPeriodRange(entry.date)
+        current = this.create(entry.date)
       }
 
-      this.addPeriodEntry(current, entry)
+      this.add(current, entry)
 
       if (detail.event === CalendarPeriodEvent.End) {
         current.endDate = entry.date
 
-        current.hasEnd = true
+        current.complete = true
 
-        ranges.push(this.toPeriodRange(current))
+        ranges.push(this.toDto(current))
 
         current = null
       }
     }
 
     if (current) {
-      ranges.push(this.toPeriodRange(current))
+      ranges.push(this.toDto(current))
     }
 
     return ranges
   }
 
-  cycleHistory(ranges: PeriodRangeDto[]): CycleHistoryDto[] {
+  cycles(ranges: PeriodRangeDto[]): CycleHistoryDto[] {
     return ranges.map((range, index) => ({
       periodStartDate: range.startDate,
       periodEndDate: range.endDate,
@@ -73,18 +73,18 @@ export class PeriodTrackerService {
     }))
   }
 
-  private createPeriodRange(startDate: string): PeriodRangeBuilder {
+  private create(startDate: string): Accumulator {
     return {
       startDate,
       endDate: startDate,
-      hasEnd: false,
+      complete: false,
       flowLevels: new Set(),
       symptoms: new Set()
     }
   }
 
-  private addPeriodEntry(range: PeriodRangeBuilder, entry: CalendarEntry): void {
-    const detail = entry.periodDetail
+  private add(range: Accumulator, entry: CalendarEntry): void {
+    const detail = entry.period
 
     if (!detail) {
       return
@@ -94,8 +94,8 @@ export class PeriodTrackerService {
       range.endDate = entry.date
     }
 
-    if (detail.flowLevel) {
-      range.flowLevels.add(detail.flowLevel)
+    if (detail.flow) {
+      range.flowLevels.add(detail.flow)
     }
 
     for (const symptom of detail.symptoms ?? []) {
@@ -103,12 +103,12 @@ export class PeriodTrackerService {
     }
   }
 
-  private toPeriodRange(range: PeriodRangeBuilder): PeriodRangeDto {
+  private toDto(range: Accumulator): PeriodRangeDto {
     return {
       startDate: range.startDate,
       endDate: range.endDate,
       durationDays: daysBetween(range.startDate, range.endDate) + 1,
-      isComplete: range.hasEnd,
+      isComplete: range.complete,
       flowLevels: [...range.flowLevels],
       symptoms: [...range.symptoms]
     }

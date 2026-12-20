@@ -13,15 +13,28 @@ import type {
   CreateCalendarEntryDto,
   UpdateCalendarEntryDto
 } from '@/modules/calendar/dto/request.dto'
-import { datesBetweenInclusive, daysBetween, parseDateString } from '@/core/util/date.util'
+import { datesBetween, daysBetween, parseDate } from '@/core/util/date.util'
 import { CalendarPeriodDetail } from '@/modules/calendar/entity/calendar-period-detail.entity'
-import { CalendarEntry } from '@/modules/calendar/entity/calendar-entry.entity'
 import { type User, UserGender } from '@/modules/user/entity/user.entity'
 import { ApiException } from '@/core/exception/api.exception'
 import { CalendarMapper } from '@/modules/calendar/calendar.mapper'
 import type { CoupleContext } from '@/modules/couple/couple.types'
+import { CalendarEntry } from '@/modules/calendar/entity/calendar-entry.entity'
 
-const maxPeriodRangeDays = 14
+const limits = {
+  maximumPeriodRangeDays: 14
+}
+
+type PeriodRange = {
+  coupleId: string
+  creatorId: string
+  startDate: string
+  endDate: string
+  notes: string
+  flow: CalendarFlowLevel | null
+  symptoms: CalendarPeriodSymptom[]
+  startId?: string
+}
 
 @Injectable()
 export class CalendarCommandService {
@@ -31,31 +44,28 @@ export class CalendarCommandService {
     private readonly entries: Repository<CalendarEntry>
   ) {}
 
-  async createEntry(
-    context: CoupleContext,
-    body: CreateCalendarEntryDto
-  ): Promise<CalendarEntryDto> {
-    const currentUser = context.user
+  async create(context: CoupleContext, body: CreateCalendarEntryDto): Promise<CalendarEntryDto> {
+    const user = context.user
 
     this.validateDate(body.date)
 
-    this.validateCreatePayload(body)
+    this.validateCreate(body)
 
     if (body.type === CalendarActivityType.Period) {
-      this.assertCanManagePeriod(currentUser)
+      this.requireFemale(user)
 
-      this.validatePeriodDateRange(body.date, body.period?.endDate, body.period?.event)
+      this.validateRange(body.date, body.period?.endDate, body.period?.event)
     }
 
-    const entryId = await this.dataSource.transaction(async (manager) => {
+    const id = await this.dataSource.transaction(async (manager) => {
       if (body.type === CalendarActivityType.Period && body.period?.endDate) {
-        return this.savePeriodDateRange(manager, {
+        return this.saveRange(manager, {
           coupleId: context.couple.id,
-          createdByUserId: currentUser.id,
+          creatorId: user.id,
           startDate: body.date,
           endDate: body.period.endDate,
           notes: body.notes ?? '',
-          flowLevel: body.period.flowLevel ?? null,
+          flow: body.period.flowLevel ?? null,
           symptoms: body.period.symptoms ?? []
         })
       }
@@ -64,7 +74,7 @@ export class CalendarCommandService {
         CalendarEntry,
         manager.create(CalendarEntry, {
           coupleId: context.couple.id,
-          createdByUserId: currentUser.id,
+          creatorId: user.id,
           date: body.date,
           notes: body.type === CalendarActivityType.Event ? '' : (body.notes ?? ''),
           title: body.type === CalendarActivityType.Event ? body.title?.trim() : null,
@@ -78,64 +88,63 @@ export class CalendarCommandService {
           manager.create(CalendarPeriodDetail, {
             entryId: entry.id,
             event: body.period.event,
-            flowLevel: body.period.flowLevel ?? null,
+            flow: body.period.flowLevel ?? null,
             symptoms: body.period.symptoms ?? []
           })
         )
 
         if (body.period.event === CalendarPeriodEvent.End) {
-          await this.fillPeriodGap(manager, entry, currentUser.id)
+          await this.backfill(manager, entry, user.id)
         }
       }
 
       return entry.id
     })
 
-    return CalendarMapper.toCalendarEntryResponse(await this.entryById(entryId, context.couple.id))
+    return CalendarMapper.toDto(await this.lookup(id, context.couple.id))
   }
 
-  async updateEntry(
+  async update(
     context: CoupleContext,
     id: string,
     body: UpdateCalendarEntryDto
   ): Promise<CalendarEntryDto> {
-    const currentUser = context.user
+    const user = context.user
 
-    const entry = await this.entryById(id, context.couple.id)
+    const entry = await this.lookup(id, context.couple.id)
 
-    const nextType = body.type ?? entry.type
+    const next = body.type ?? entry.type
 
     if (body.date !== undefined) {
       this.validateDate(body.date)
     }
 
-    this.validateUpdatePayload(entry, body, nextType)
+    this.validateUpdate(entry, body, next)
 
     if (
       entry.type === CalendarActivityType.Period ||
-      nextType === CalendarActivityType.Period ||
+      next === CalendarActivityType.Period ||
       body.period !== undefined
     ) {
-      this.assertCanManagePeriod(currentUser)
+      this.requireFemale(user)
 
-      this.validatePeriodDateRange(
+      this.validateRange(
         body.date ?? entry.date,
         body.period?.endDate,
-        body.period?.event ?? entry.periodDetail?.event
+        body.period?.event ?? entry.period?.event
       )
     }
 
     await this.dataSource.transaction(async (manager) => {
-      entry.type = nextType
+      entry.type = next
 
       if (body.date !== undefined) {
         entry.date = body.date
       }
 
-      entry.title =
-        nextType === CalendarActivityType.Event ? (body.title?.trim() ?? entry.title) : null
+      entry.title = next === CalendarActivityType.Event ? (body.title?.trim() ?? entry.title) : null
 
-      if (nextType === CalendarActivityType.Event) {
+      if (next === CalendarActivityType.Event) {
         entry.notes = ''
       } else if (body.notes !== undefined) {
         entry.notes = body.notes
@@ -143,36 +152,36 @@ export class CalendarCommandService {
 
       await manager.save(CalendarEntry, entry)
 
-      if (nextType !== CalendarActivityType.Period) {
+      if (next !== CalendarActivityType.Period) {
         await manager.delete(CalendarPeriodDetail, { entryId: entry.id })
       } else if (body.period?.endDate) {
-        await this.savePeriodDateRange(manager, {
+        await this.saveRange(manager, {
           coupleId: context.couple.id,
-          createdByUserId: currentUser.id,
+          creatorId: user.id,
           startDate: entry.date,
           endDate: body.period.endDate,
           notes: entry.notes,
-          flowLevel: body.period.flowLevel ?? entry.periodDetail?.flowLevel ?? null,
-          startEntryId: entry.id,
-          symptoms: body.period.symptoms ?? entry.periodDetail?.symptoms ?? []
+          flow: body.period.flowLevel ?? entry.period?.flow ?? null,
+          symptoms: body.period.symptoms ?? entry.period?.symptoms ?? [],
+          startId: entry.id
         })
       } else {
-        await this.savePeriodDetail(manager, entry, body)
+        await this.saveDetail(manager, entry, body)
 
-        if ((body.period?.event ?? entry.periodDetail?.event) === CalendarPeriodEvent.End) {
-          await this.fillPeriodGap(manager, entry, currentUser.id)
+        if ((body.period?.event ?? entry.period?.event) === CalendarPeriodEvent.End) {
+          await this.backfill(manager, entry, user.id)
         }
       }
     })
 
-    return CalendarMapper.toCalendarEntryResponse(await this.entryById(entry.id, context.couple.id))
+    return CalendarMapper.toDto(await this.lookup(entry.id, context.couple.id))
   }
 
-  async deleteEntry(context: CoupleContext, id: string): Promise<null> {
-    const entry = await this.entryById(id, context.couple.id)
+  async delete(context: CoupleContext, id: string): Promise<null> {
+    const entry = await this.lookup(id, context.couple.id)
 
     if (entry.type === CalendarActivityType.Period) {
-      this.assertCanManagePeriod(context.user)
+      this.requireFemale(context.user)
     }
 
     await this.entries.remove(entry)
@@ -180,18 +189,18 @@ export class CalendarCommandService {
     return null
   }
 
-  private assertCanManagePeriod(user: User): void {
+  private requireFemale(user: User): void {
     if (user.gender !== UserGender.Female) {
       throw new ApiException('error.period_management_forbidden', HttpStatus.FORBIDDEN)
     }
   }
 
-  private async entryById(id: string, coupleId: string): Promise<CalendarEntry> {
+  private async lookup(id: string, coupleId: string): Promise<CalendarEntry> {
     const entry = await this.entries.findOne({
       where: { id, coupleId },
       relations: {
-        createdByUser: true,
-        periodDetail: true
+        creator: true,
+        period: true
       }
     })
 
@@ -202,10 +211,10 @@ export class CalendarCommandService {
     return entry
   }
 
-  private async fillPeriodGap(
+  private async backfill(
     manager: EntityManager,
     end: CalendarEntry,
-    createdByUserId: string
+    creatorId: string
   ): Promise<void> {
     const entries = await manager.find(CalendarEntry, {
       where: {
@@ -213,27 +222,27 @@ export class CalendarCommandService {
         date: LessThanOrEqual(end.date),
         type: CalendarActivityType.Period
       },
-      relations: { periodDetail: true },
+      relations: { period: true },
       order: { date: 'DESC', createdAt: 'DESC' }
     })
-    // The nearest boundary must be an open start, rather than a previously completed period.
+
     const start = entries.find(
       (entry) =>
         entry.id !== end.id &&
-        (entry.periodDetail?.event === CalendarPeriodEvent.Start ||
-          entry.periodDetail?.event === CalendarPeriodEvent.End)
+        (entry.period?.event === CalendarPeriodEvent.Start ||
+          entry.period?.event === CalendarPeriodEvent.End)
     )
 
-    if (!start || start.periodDetail?.event !== CalendarPeriodEvent.Start) {
+    if (!start || start.period?.event !== CalendarPeriodEvent.Start) {
       throw new ApiException('error.invalid_period_range', HttpStatus.BAD_REQUEST)
     }
 
-    this.validatePeriodDateRange(start.date, end.date, CalendarPeriodEvent.Start)
+    this.validateRange(start.date, end.date, CalendarPeriodEvent.Start)
 
-    const recordedDates = new Set(entries.map((entry) => entry.date))
+    const recorded = new Set(entries.map((entry) => entry.date))
 
-    for (const date of datesBetweenInclusive(start.date, end.date)) {
-      if (recordedDates.has(date)) {
+    for (const date of datesBetween(start.date, end.date)) {
+      if (recorded.has(date)) {
         continue
       }
 
@@ -241,24 +250,24 @@ export class CalendarCommandService {
         CalendarEntry,
         manager.create(CalendarEntry, {
           coupleId: end.coupleId,
-          createdByUserId,
+          creatorId,
           date,
           notes: '',
           type: CalendarActivityType.Period
         })
       )
 
-      await this.saveGeneratedPeriodDetail(manager, entry, {
+      await this.persist(manager, entry, {
         event: CalendarPeriodEvent.Day,
-        flowLevel: null,
+        flow: null,
         symptoms: []
       })
     }
   }
 
-  private validateCreatePayload(body: CreateCalendarEntryDto): void {
+  private validateCreate(body: CreateCalendarEntryDto): void {
     if (body.type === CalendarActivityType.Event) {
-      this.validateEventPayload(body, body.title)
+      this.validateEvent(body, body.title)
 
       return
     }
@@ -280,13 +289,13 @@ export class CalendarCommandService {
     }
   }
 
-  private validateUpdatePayload(
+  private validateUpdate(
     entry: CalendarEntry,
     body: UpdateCalendarEntryDto,
-    nextType: CalendarActivityType
+    next: CalendarActivityType
   ): void {
-    if (nextType === CalendarActivityType.Event) {
-      this.validateEventPayload(
+    if (next === CalendarActivityType.Event) {
+      this.validateEvent(
         body,
         body.title ?? (entry.type === CalendarActivityType.Event ? entry.title : null)
       )
@@ -298,8 +307,8 @@ export class CalendarCommandService {
       throw new ApiException('error.invalid_activity_payload', HttpStatus.BAD_REQUEST)
     }
 
-    if (nextType === CalendarActivityType.Period) {
-      if (!entry.periodDetail && !body.period?.event) {
+    if (next === CalendarActivityType.Period) {
+      if (!entry.period && !body.period?.event) {
         throw new ApiException('error.invalid_activity_payload', HttpStatus.BAD_REQUEST)
       }
 
@@ -311,7 +320,7 @@ export class CalendarCommandService {
     }
   }
 
-  private validateEventPayload(
+  private validateEvent(
     body: CreateCalendarEntryDto | UpdateCalendarEntryDto,
     title: string | null | undefined
   ): void {
@@ -327,80 +336,60 @@ export class CalendarCommandService {
   }
 
   private validateDate(date: string): void {
-    if (!parseDateString(date)) {
+    if (!parseDate(date)) {
       throw new ApiException('error.invalid_calendar_date_range', HttpStatus.BAD_REQUEST)
     }
   }
 
-  private validatePeriodDateRange(
-    startDate: string,
-    endDate?: string,
-    event?: CalendarPeriodEvent
-  ): void {
-    if (!endDate) {
+  private validateRange(start: string, end?: string, event?: CalendarPeriodEvent): void {
+    if (!end) {
       return
     }
 
-    this.validateDate(endDate)
+    this.validateDate(end)
 
-    if (event !== CalendarPeriodEvent.Start || startDate > endDate) {
-      throw new ApiException('error.invalid_period_range', HttpStatus.BAD_REQUEST)
-    }
-
-    if (daysBetween(startDate, endDate) + 1 > maxPeriodRangeDays) {
+    if (
+      event !== CalendarPeriodEvent.Start ||
+      start > end ||
+      daysBetween(start, end) + 1 > limits.maximumPeriodRangeDays
+    ) {
       throw new ApiException('error.invalid_period_range', HttpStatus.BAD_REQUEST)
     }
   }
 
-  private async savePeriodDateRange(
-    manager: EntityManager,
-    options: {
-      coupleId: string
-      createdByUserId: string
-      endDate: string
-      flowLevel: CalendarFlowLevel | null
-      notes: string
-      startDate: string
-      startEntryId?: string
-      symptoms: CalendarPeriodSymptom[]
-    }
-  ): Promise<string> {
-    const dates = datesBetweenInclusive(options.startDate, options.endDate)
+  private async saveRange(manager: EntityManager, options: PeriodRange): Promise<string> {
+    const dates = datesBetween(options.startDate, options.endDate)
 
-    const existingEntries = await manager.find(CalendarEntry, {
+    const existing = await manager.find(CalendarEntry, {
       where: {
         coupleId: options.coupleId,
         date: Between(options.startDate, options.endDate),
         type: CalendarActivityType.Period
       },
-      relations: { periodDetail: true },
+      relations: { period: true },
       order: { createdAt: 'ASC' }
     })
 
-    let startEntryId = options.startEntryId
+    let startId = options.startId
 
     for (const [index, date] of dates.entries()) {
       const isStartDate = date === options.startDate
 
-      let entry = this.periodEntryForDate(
-        existingEntries,
-        date,
-        isStartDate ? options.startEntryId : undefined
-      )
+      let entry = this.match(existing, date, isStartDate ? options.startId : undefined)
 
       if (!entry) {
         entry = await manager.save(
           CalendarEntry,
           manager.create(CalendarEntry, {
             coupleId: options.coupleId,
-            createdByUserId: options.createdByUserId,
+            creatorId: options.creatorId,
             date,
             notes: isStartDate ? options.notes : '',
             type: CalendarActivityType.Period
           })
         )
 
-        existingEntries.push(entry)
+        existing.push(entry)
       } else if (isStartDate) {
         entry.notes = options.notes
 
@@ -410,32 +399,26 @@ export class CalendarCommandService {
       }
 
       if (isStartDate) {
-        startEntryId = entry.id
+        startId = entry.id
       }
 
-      await this.saveGeneratedPeriodDetail(manager, entry, {
-        event: this.periodEventForDateIndex(index, dates.length),
-        flowLevel: options.flowLevel,
+      await this.persist(manager, entry, {
+        event: this.eventAt(index, dates.length),
+        flow: options.flow,
         symptoms: options.symptoms
       })
     }
 
-    return startEntryId ?? existingEntries[0].id
+    return startId ?? existing[0].id
   }
 
-  private periodEntryForDate(
-    entries: CalendarEntry[],
-    date: string,
-    preferredEntryId?: string
-  ): CalendarEntry | null {
-    const sameDateEntries = entries.filter((entry) => entry.date === date)
+  private match(entries: CalendarEntry[], date: string, preferred?: string): CalendarEntry | null {
+    const sameDate = entries.filter((entry) => entry.date === date)
 
-    return (
-      sameDateEntries.find((entry) => entry.id === preferredEntryId) ?? sameDateEntries[0] ?? null
-    )
+    return sameDate.find((entry) => entry.id === preferred) ?? sameDate[0] ?? null
   }
 
-  private periodEventForDateIndex(index: number, length: number): CalendarPeriodEvent {
+  private eventAt(index: number, length: number): CalendarPeriodEvent {
     if (index === 0) {
       return CalendarPeriodEvent.Start
     }
@@ -447,50 +430,50 @@ export class CalendarCommandService {
     return CalendarPeriodEvent.Day
   }
 
-  private async saveGeneratedPeriodDetail(
+  private async persist(
     manager: EntityManager,
     entry: CalendarEntry,
     values: {
       event: CalendarPeriodEvent
-      flowLevel: CalendarFlowLevel | null
+      flow: CalendarFlowLevel | null
       symptoms: CalendarPeriodSymptom[]
     }
   ): Promise<void> {
     const detail =
-      entry.periodDetail ??
+      entry.period ??
       manager.create(CalendarPeriodDetail, {
         entryId: entry.id
       })
 
     detail.event = values.event
 
-    detail.flowLevel = values.flowLevel
+    detail.flow = values.flow
 
     detail.symptoms = values.symptoms
 
-    entry.periodDetail = detail
+    entry.period = detail
 
     await manager.save(CalendarPeriodDetail, detail)
   }
 
-  private async savePeriodDetail(
+  private async saveDetail(
     manager: EntityManager,
     entry: CalendarEntry,
     body: UpdateCalendarEntryDto
   ): Promise<void> {
-    if (!body.period && entry.periodDetail) {
+    if (!body.period && entry.period) {
       return
     }
 
     const detail =
-      entry.periodDetail ??
+      entry.period ??
       manager.create(CalendarPeriodDetail, {
         entryId: entry.id
       })
 
     detail.event = body.period?.event ?? detail.event
 
-    detail.flowLevel = body.period?.flowLevel ?? detail.flowLevel ?? null
+    detail.flow = body.period?.flowLevel ?? detail.flow ?? null
 
     detail.symptoms = body.period?.symptoms ?? detail.symptoms ?? []
 

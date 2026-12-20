@@ -15,7 +15,7 @@ import { Couple } from '@/modules/couple/entity/couple.entity'
 @Entity('tasks')
 @Index(['coupleId'])
 @Index(['coupleId', 'completed', 'dueDate'])
-@Index(['assignedToUserId'])
+@Index(['assigneeId'])
 export class Task {
   @PrimaryGeneratedColumn('uuid')
   id: string
@@ -43,13 +43,12 @@ export class Task {
   @Column({ name: 'due_date', type: 'date', nullable: true })
   dueDate: string | null
 
-  // A null assignee means both partners share responsibility.
   @Column({ name: 'assigned_to_user_id', type: 'varchar', nullable: true })
-  assignedToUserId: string | null
+  assigneeId: string | null
 
   @ManyToOne(() => CoupleMember, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'assigned_to_user_id', referencedColumnName: 'userId' })
-  assignedMember: CoupleMember | null
+  assignee: CoupleMember | null
 
   @CreateDateColumn({ name: 'created_at', type: 'datetime' })
   createdAt: Date

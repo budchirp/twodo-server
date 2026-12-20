@@ -1,13 +1,13 @@
 import {
-  PrimaryGeneratedColumn,
-  UpdateDateColumn,
+  Column,
   CreateDateColumn,
+  Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   OneToOne,
-  Column,
-  Entity,
-  Index
+  PrimaryGeneratedColumn,
+  UpdateDateColumn
 } from 'typeorm'
 
 import { CalendarPeriodDetail } from '@/modules/calendar/entity/calendar-period-detail.entity'
@@ -17,7 +17,7 @@ import { User } from '@/modules/user/entity/user.entity'
 
 @Entity('calendar_entries')
 @Index(['coupleId', 'date'])
-@Index(['createdByUserId'])
+@Index(['creatorId'])
 export class CalendarEntry {
   @PrimaryGeneratedColumn('uuid')
   id: string
@@ -26,7 +26,7 @@ export class CalendarEntry {
   coupleId: string
 
   @Column({ name: 'created_by_user_id', type: 'varchar' })
-  createdByUserId: string
+  creatorId: string
 
   @Column({ type: 'date' })
   date: string
@@ -42,7 +42,7 @@ export class CalendarEntry {
 
   @ManyToOne(
     () => Couple,
-    (couple) => couple.calendarEntries,
+    (couple) => couple.entries,
     {
       onDelete: 'CASCADE'
     }
@@ -58,13 +58,13 @@ export class CalendarEntry {
     }
   )
   @JoinColumn({ name: 'created_by_user_id' })
-  createdByUser: User
+  creator: User
 
   @OneToOne(
     () => CalendarPeriodDetail,
     (detail) => detail.entry
   )
-  periodDetail: CalendarPeriodDetail | null
+  period: CalendarPeriodDetail | null
 
   @CreateDateColumn({ name: 'created_at', type: 'datetime' })
   createdAt: Date

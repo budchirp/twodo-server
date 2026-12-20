@@ -20,14 +20,14 @@ export class CalendarPeriodDetail {
   event: CalendarPeriodEvent
 
   @Column({ name: 'flow_level', nullable: true, type: 'varchar' })
-  flowLevel: CalendarFlowLevel | null
+  flow: CalendarFlowLevel | null
 
   @Column({ nullable: true, type: 'simple-json' })
   symptoms: CalendarPeriodSymptom[] | null
 
   @OneToOne(
     () => CalendarEntry,
-    (entry) => entry.periodDetail,
+    (entry) => entry.period,
     {
       onDelete: 'CASCADE'
     }

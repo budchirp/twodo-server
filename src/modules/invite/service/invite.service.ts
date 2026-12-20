@@ -3,12 +3,13 @@ import { InjectRepository } from '@nestjs/typeorm'
 import { HttpStatus, Injectable } from '@nestjs/common'
 
 import type { CreateInviteDto, HandleInviteDto } from '@/modules/invite/dto/request.dto'
-import { InviteAction } from '@/modules/invite/dto/request.dto'
 import { CoupleMembershipService } from '@/modules/couple/service/couple-membership.service'
 import { CoupleFormationService } from '@/modules/couple/service/couple-formation.service'
 import { assertCoupleGenders } from '@/modules/couple/policy/couple-eligibility.policy'
 import { Invite, InviteStatus } from '@/modules/invite/entity/invite.entity'
+import { InviteAction } from '@/modules/invite/dto/request.dto'
 import { ApiException } from '@/core/exception/api.exception'
+import { logError } from '@/core/util/error.util'
 import type { InviteDto } from '@/modules/invite/dto/response.dto'
 import { User } from '@/modules/user/entity/user.entity'
 import { InviteMapper } from '@/modules/invite/invite.mapper'
@@ -23,7 +24,7 @@ export class InviteService {
     private readonly formation: CoupleFormationService
   ) {}
 
-  async listInvites(user: User | null): Promise<InviteDto[]> {
+  async list(user: User | null): Promise<InviteDto[]> {
     if (!user) {
       throw new ApiException('error.user_not_found', HttpStatus.NOT_FOUND)
     }
@@ -34,16 +35,15 @@ export class InviteService {
       order: { createdAt: 'DESC' }
     })
 
-    return invites.map((invite) => InviteMapper.toInviteResponse(invite, user.id))
+    return invites.map((invite) => InviteMapper.toDto(invite, user.id))
   }
 
-  async createInvite(user: User | null, body: CreateInviteDto): Promise<InviteDto> {
+  async create(user: User | null, body: CreateInviteDto): Promise<InviteDto> {
     if (!user) {
       throw new ApiException('error.user_not_found', HttpStatus.NOT_FOUND)
     }
 
     return this.dataSource.transaction(async (manager) => {
-      // Re-read profiles inside the transaction instead of relying on the auth snapshot.
       const sender = await manager.findOne(User, { where: { id: user.id } })
 
       const receiver = await manager.findOne(User, { where: { username: body.username } })
@@ -58,7 +58,7 @@ export class InviteService {
 
       assertCoupleGenders(sender, receiver)
 
-      await this.memberships.assertAvailable(sender.id, receiver.id, manager)
+      await this.memberships.validate(sender.id, receiver.id, manager)
 
       const duplicate = await manager.findOne(Invite, {
         where: [
@@ -79,19 +79,26 @@ export class InviteService {
 
       try {
         await manager.save(Invite, invite)
-      } catch {
-        throw new ApiException('error.invite_send_failed', HttpStatus.INTERNAL_SERVER_ERROR)
+      } catch (error) {
+        logError(InviteService.name, error)
+
+        throw new ApiException(
+          'error.invite_send_failed',
+          HttpStatus.INTERNAL_SERVER_ERROR,
+          null,
+          error
+        )
       }
 
       invite.sender = sender
 
       invite.receiver = receiver
 
-      return InviteMapper.toInviteResponse(invite, user.id)
+      return InviteMapper.toDto(invite, user.id)
     })
   }
 
-  async handleInvite(user: User | null, id: string, body: HandleInviteDto): Promise<null> {
+  async handle(user: User | null, id: string, body: HandleInviteDto): Promise<null> {
     if (!user) {
       throw new ApiException('error.user_not_found', HttpStatus.NOT_FOUND)
     }

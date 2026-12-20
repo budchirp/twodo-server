@@ -4,10 +4,12 @@ import type { Request, Response } from 'express'
 
 import { ApiValidationException } from '@/core/validation/api-validation.exception'
 import { ApiException } from '@/core/exception/api.exception'
+import type { MessageKey } from '@/core/i18n/i18n.service'
 import { I18nService } from '@/core/i18n/i18n.service'
+import { logError } from '@/core/util/error.util'
 import { slugify } from '@/core/util/slugify'
 
-const httpMessageKeys: Partial<Record<HttpStatus, string>> = {
+const statuses: Partial<Record<HttpStatus, MessageKey>> = {
   [HttpStatus.BAD_REQUEST]: 'error.bad_request',
   [HttpStatus.UNAUTHORIZED]: 'error.unauthorized',
   [HttpStatus.FORBIDDEN]: 'error.forbidden',
@@ -28,7 +30,7 @@ const httpMessageKeys: Partial<Record<HttpStatus, string>> = {
 export class ApiExceptionFilter implements ExceptionFilter {
   constructor(private readonly i18n: I18nService) {}
 
-  catch(exception: unknown, host: ArgumentsHost) {
+  catch(error: unknown, host: ArgumentsHost): void {
     const context = host.switchToHttp()
 
     const request = context.getRequest<Request>()
@@ -37,28 +39,32 @@ export class ApiExceptionFilter implements ExceptionFilter {
 
     let status = HttpStatus.INTERNAL_SERVER_ERROR
 
-    let messageKey = 'error.internal_server_error'
+    let messageKey: MessageKey = 'error.internal_server_error'
 
     let data: unknown = null
 
-    if (exception instanceof ApiException) {
-      status = exception.getStatus()
+    if (error instanceof ApiException) {
+      status = error.getStatus()
 
-      messageKey = exception.messageKey
+      messageKey = error.messageKey
 
       data =
-        exception instanceof ApiValidationException
-          ? (exception.data as { field: string; messages: string[] }[]).map((detail) => ({
+        error instanceof ApiValidationException
+          ? error.data.map((detail) => ({
               field: detail.field,
               messages: detail.messages.map((key) =>
                 this.i18n.translate(key, request.headers['accept-language'])
               )
             }))
-          : exception.data
-    } else if (exception instanceof HttpException) {
-      status = exception.getStatus()
+          : error.data
+    } else if (error instanceof HttpException) {
+      status = error.getStatus()
 
-      messageKey = httpMessageKeys[status] ?? 'error.internal_server_error'
+      messageKey = statuses[status] ?? 'error.internal_server_error'
+    }
+
+    if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
+      logError(ApiExceptionFilter.name, error)
     }
 
     response.status(status).json({

@@ -1,9 +1,9 @@
 import { HttpStatus, type ValidationError } from '@nestjs/common'
 
-import { ApiException } from '@/core/exception/api.exception'
 import type { MessageKey } from '@/core/i18n/i18n.service'
+import { ApiException } from '@/core/exception/api.exception'
 
-export const validationMessageKeys: Readonly<Record<string, MessageKey>> = {
+const validationKeys: Readonly<Record<string, MessageKey>> = {
   isBoolean: 'validation.is_boolean',
   isString: 'validation.is_string',
   isNotEmpty: 'validation.is_not_empty',
@@ -15,30 +15,32 @@ export const validationMessageKeys: Readonly<Record<string, MessageKey>> = {
   nestedValidation: 'validation.nested',
   whitelistValidation: 'validation.whitelist',
   unknownValue: 'validation.invalid'
-} as const
+}
 
-function validationDetails(errors: ValidationError[], parent = '') {
-  const details: { field: string; messages: string[] }[] = []
+function details(errors: ValidationError[], parent = '') {
+  const result: { field: string; messages: MessageKey[] }[] = []
 
   for (const error of errors) {
     const field = parent ? `${parent}.${error.property}` : error.property
 
     const messages = Object.keys(error.constraints ?? {}).map(
-      (constraint) => validationMessageKeys[constraint] ?? 'validation.invalid'
+      (key) => validationKeys[key] ?? 'validation.invalid'
     )
 
     if (messages.length) {
-      details.push({ field, messages })
+      result.push({ field, messages })
     }
 
-    details.push(...validationDetails(error.children ?? [], field))
+    result.push(...details(error.children ?? [], field))
   }
 
-  return details
+  return result
 }
 
 export class ApiValidationException extends ApiException {
   constructor(errors: ValidationError[]) {
-    super('error.validation_failed', HttpStatus.BAD_REQUEST, validationDetails(errors))
+    super('error.validation_failed', HttpStatus.BAD_REQUEST, details(errors))
   }
+
+  declare readonly data: { field: string; messages: MessageKey[] }[]
 }

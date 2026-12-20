@@ -23,15 +23,15 @@ import { OverviewService } from '@/modules/overview/service/overview.service'
 @ApiUnauthorizedResponse({ type: ApiErrorEnvelopeDto })
 @ApiForbiddenResponse({ type: ApiErrorEnvelopeDto })
 export class OverviewController {
-  constructor(private readonly overview: OverviewService) {}
+  constructor(private readonly service: OverviewService) {}
 
   @Get()
   @ApiOperation({ summary: 'Get the home screen overview for the current user and couple' })
   @ApiSuccessResponse({ type: OverviewDto })
-  getOverview(
+  get(
     @Req() request: AuthenticatedRequest,
     @Query() query: ReferenceDateQueryDto
   ): Promise<OverviewDto> {
-    return this.overview.getOverview(request.auth.user, query, request.headers['accept-language'])
+    return this.service.overview(request.auth.user, query, request.headers['accept-language'])
   }
 }

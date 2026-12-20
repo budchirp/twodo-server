@@ -10,7 +10,6 @@ import { User } from '@/modules/user/entity/user.entity'
 @Module({
   imports: [AuthModule, CoupleDomainModule, TypeOrmModule.forFeature([User])],
   controllers: [UserController],
-  providers: [UserService],
-  exports: [UserService]
+  providers: [UserService]
 })
 export class UserModule {}

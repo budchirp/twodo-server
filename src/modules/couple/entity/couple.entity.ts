@@ -33,7 +33,7 @@ export class Couple {
     () => CalendarEntry,
     (entry) => entry.couple
   )
-  calendarEntries: CalendarEntry[]
+  entries: CalendarEntry[]
 
   @OneToMany(
     () => Task,
@@ -42,7 +42,7 @@ export class Couple {
   tasks: Task[]
 
   @Column({ name: 'relationship_start_date', type: 'date', nullable: true })
-  relationshipStartDate: string | null
+  startDate: string | null
 
   @CreateDateColumn({ name: 'created_at', type: 'datetime' })
   createdAt: Date

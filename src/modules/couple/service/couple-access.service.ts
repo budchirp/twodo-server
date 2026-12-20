@@ -14,7 +14,7 @@ export class CoupleAccessService {
       throw new ApiException('error.user_not_found', HttpStatus.NOT_FOUND)
     }
 
-    const membership = await this.memberships.findForUser(user.id, true)
+    const membership = await this.memberships.lookup(user.id, true)
 
     return membership ? { user, couple: membership.couple } : null
   }

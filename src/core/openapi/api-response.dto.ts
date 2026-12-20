@@ -18,7 +18,7 @@ export class ApiErrorEnvelopeDto {
   @ApiProperty({ example: true })
   error: boolean
 
-  @ApiProperty({ example: 'error-user-not-found' })
+  @ApiProperty({ example: 'error_user_not_found' })
   code: string
 
   @ApiProperty({ example: 'User not found' })

@@ -9,7 +9,7 @@ import { HealthDto, VersionDto } from '@/modules/server/dto/response.dto'
 export class ServerController {
   @Get('health')
   @ApiSuccessResponse({ type: HealthDto })
-  getHealth(): HealthDto {
+  health(): HealthDto {
     return {
       status: 'ok'
     }
@@ -17,7 +17,7 @@ export class ServerController {
 
   @Get('version')
   @ApiSuccessResponse({ type: VersionDto })
-  getVersion(): VersionDto {
+  version(): VersionDto {
     return {
       version: 'v0.1.0'
     }

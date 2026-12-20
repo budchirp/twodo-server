@@ -1,15 +1,15 @@
 import type { CalendarEntryDto } from '@/modules/calendar/dto/response.dto'
 import type { CalendarEntry } from '@/modules/calendar/entity/calendar-entry.entity'
-import { UserMapper } from '@/modules/user/user.mapper'
 import { CalendarActivityType } from '@/modules/calendar/entity/calendar.enums'
+import { UserMapper } from '@/modules/user/user.mapper'
 
 export class CalendarMapper {
-  static toCalendarEntryResponse(entry: CalendarEntry): CalendarEntryDto {
+  static toDto(entry: CalendarEntry): CalendarEntryDto {
     const response = {
       id: entry.id,
       date: entry.date,
       type: entry.type,
-      createdBy: UserMapper.toUserSummary(entry.createdByUser),
+      createdBy: UserMapper.toSummaryDto(entry.creator),
       createdAt: entry.createdAt.toISOString(),
       updatedAt: entry.updatedAt.toISOString()
     }
@@ -21,11 +21,11 @@ export class CalendarMapper {
     return {
       ...response,
       notes: entry.notes,
-      period: entry.periodDetail
+      period: entry.period
         ? {
-            event: entry.periodDetail.event,
-            flowLevel: entry.periodDetail.flowLevel,
-            symptoms: entry.periodDetail.symptoms ?? []
+            event: entry.period.event,
+            flowLevel: entry.period.flow,
+            symptoms: entry.period.symptoms ?? []
           }
         : null
     }

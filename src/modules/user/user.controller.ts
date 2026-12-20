@@ -18,8 +18,8 @@ import {
 } from '@nestjs/common'
 
 import { ApiSuccessResponse } from '@/core/openapi/api-success-response.decorator'
-import { UserService } from '@/modules/user/service/user.service'
 import type { AuthenticatedRequest } from '@/modules/auth/auth.types'
+import { UserService } from '@/modules/user/service/user.service'
 import { AuthGuard } from '@/modules/auth/guard/auth.guard'
 import { ApiErrorEnvelopeDto } from '@/core/openapi/api-response.dto'
 import { UpdateUserProfileDto } from '@/modules/user/dto/request.dto'
@@ -31,38 +31,38 @@ import { UserDto } from '@/modules/user/dto/response.dto'
 @ApiBearerAuth()
 @ApiUnauthorizedResponse({ type: ApiErrorEnvelopeDto })
 export class UserController {
-  constructor(private readonly userService: UserService) {}
+  constructor(private readonly service: UserService) {}
 
   @Get('me')
   @ApiOperation({ summary: 'Get the authenticated user' })
   @ApiSuccessResponse({ type: UserDto })
-  getCurrentUser(@Req() request: AuthenticatedRequest): Promise<UserDto> {
-    return this.userService.getCurrentUser(request.auth.user)
+  get(@Req() request: AuthenticatedRequest): Promise<UserDto> {
+    return this.service.get(request.auth.user)
   }
 
   @Post('initialize')
   @ApiOperation({ summary: 'Initialize the authenticated user profile' })
   @ApiSuccessResponse({ status: 201, type: UserDto })
   initialize(@Req() request: AuthenticatedRequest): Promise<UserDto> {
-    return this.userService.initialize(request.auth.externalUser)
+    return this.service.initialize(request.auth.externalUser)
   }
 
   @Post('me/profile/refresh')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh the authenticated user profile from Trash' })
   @ApiSuccessResponse({ type: UserDto })
-  refreshCurrentUserProfile(@Req() request: AuthenticatedRequest): Promise<UserDto> {
-    return this.userService.refreshCurrentUserProfile(request.auth.externalUser)
+  refresh(@Req() request: AuthenticatedRequest): Promise<UserDto> {
+    return this.service.refresh(request.auth.externalUser)
   }
 
   @Patch('me/profile')
   @ApiOperation({ summary: 'Update the authenticated user profile' })
   @ApiBadRequestResponse({ type: ApiErrorEnvelopeDto })
   @ApiSuccessResponse({ type: UserDto })
-  updateCurrentUserProfile(
+  update(
     @Req() request: AuthenticatedRequest,
     @Body() body: UpdateUserProfileDto
   ): Promise<UserDto> {
-    return this.userService.updateCurrentUserProfile(request.auth.user, body)
+    return this.service.update(request.auth.user, body)
   }
 }

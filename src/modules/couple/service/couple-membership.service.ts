@@ -9,35 +9,21 @@ import { CoupleMember } from '@/modules/couple/entity/couple-member.entity'
 export class CoupleMembershipService {
   constructor(
     @InjectRepository(CoupleMember)
-    private readonly members: Repository<CoupleMember>
+    private readonly memberships: Repository<CoupleMember>
   ) {}
 
-  findForUser(userId: string, includeCouple = false): Promise<CoupleMember | null> {
-    return this.members.findOne({
+  lookup(userId: string, couple = false): Promise<CoupleMember | null> {
+    return this.memberships.findOne({
       where: { userId },
-      relations: includeCouple ? { couple: { members: { user: true } } } : undefined
+      relations: couple ? { couple: { members: { user: true } } } : undefined
     })
   }
 
-  async requireForUser(userId: string, messageKey: string): Promise<CoupleMember> {
-    const membership = await this.findForUser(userId)
-
-    if (!membership) {
-      throw new ApiException(messageKey, HttpStatus.FORBIDDEN)
-    }
-
-    return membership
-  }
-
-  async hasMember(userId: string, coupleId: string, manager: EntityManager): Promise<boolean> {
+  contains(userId: string, coupleId: string, manager: EntityManager): Promise<boolean> {
     return manager.exists(CoupleMember, { where: { userId, coupleId } })
   }
 
-  async assertAvailable(
-    senderId: string,
-    receiverId: string,
-    manager: EntityManager
-  ): Promise<void> {
+  async validate(senderId: string, receiverId: string, manager: EntityManager): Promise<void> {
     const memberships = await manager.find(CoupleMember, {
       where: { userId: In([senderId, receiverId]) }
     })

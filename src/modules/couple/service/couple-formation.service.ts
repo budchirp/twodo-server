@@ -11,11 +11,10 @@ import type { User } from '@/modules/user/entity/user.entity'
 export class CoupleFormationService {
   constructor(private readonly memberships: CoupleMembershipService) {}
 
-  // Use the caller's transaction so accepting an invite and creating a couple are atomic.
   async create(sender: User, receiver: User, manager: EntityManager): Promise<Couple> {
     assertCoupleGenders(sender, receiver)
 
-    await this.memberships.assertAvailable(sender.id, receiver.id, manager)
+    await this.memberships.validate(sender.id, receiver.id, manager)
 
     const couple = await manager.save(Couple, manager.create(Couple, {}))
 

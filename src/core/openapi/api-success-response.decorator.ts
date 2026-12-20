@@ -4,7 +4,7 @@ import type { Type } from '@nestjs/common'
 
 import { ApiSuccessEnvelopeDto } from '@/core/openapi/api-response.dto'
 
-type ApiSuccessResponseOptions = {
+type Options = {
   description?: string
   isArray?: boolean
   nullable?: boolean
@@ -12,7 +12,7 @@ type ApiSuccessResponseOptions = {
   type?: Type<unknown>
 }
 
-function createDataSchema(options: ApiSuccessResponseOptions) {
+function dataSchema(options: Options) {
   if (!options.type) {
     return { nullable: true, example: null }
   }
@@ -35,11 +35,11 @@ function createDataSchema(options: ApiSuccessResponseOptions) {
   return { $ref: getSchemaPath(options.type) }
 }
 
-export function ApiSuccessResponse(options: ApiSuccessResponseOptions = {}) {
-  const models = options.type ? [ApiSuccessEnvelopeDto, options.type] : [ApiSuccessEnvelopeDto]
-
+export function ApiSuccessResponse(options: Options = {}) {
   return applyDecorators(
-    ApiExtraModels(...models),
+    ApiExtraModels(
+      ...(options.type ? [ApiSuccessEnvelopeDto, options.type] : [ApiSuccessEnvelopeDto])
+    ),
     ApiResponse({
       status: options.status ?? 200,
       description: options.description,
@@ -48,7 +48,7 @@ export function ApiSuccessResponse(options: ApiSuccessResponseOptions = {}) {
           { $ref: getSchemaPath(ApiSuccessEnvelopeDto) },
           {
             properties: {
-              data: createDataSchema(options)
+              data: dataSchema(options)
             }
           }
         ]

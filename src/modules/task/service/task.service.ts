@@ -2,16 +2,16 @@ import { InjectRepository } from '@nestjs/typeorm'
 import { HttpStatus, Injectable } from '@nestjs/common'
 import { Between, LessThan, type Repository, type EntityManager } from 'typeorm'
 
-import type { CreateTaskDto, UpdateTaskDto } from '@/modules/task/dto/request.dto'
 import { CoupleMembershipService } from '@/modules/couple/service/couple-membership.service'
+import type { TaskOverviewDto } from '@/modules/task/dto/overview.dto'
+import type { CreateTaskDto, UpdateTaskDto } from '@/modules/task/dto/request.dto'
 import { ApiException } from '@/core/exception/api.exception'
 import type { CoupleContext } from '@/modules/couple/couple.types'
-import { Task } from '@/modules/task/entity/task.entity'
+import { parseDate } from '@/core/util/date.util'
 import type { TaskDto } from '@/modules/task/dto/response.dto'
-import { TaskMapper } from '@/modules/task/task.mapper'
-import type { TaskOverviewDto } from '@/modules/task/dto/overview.dto'
 import { UserMapper } from '@/modules/user/user.mapper'
-import { parseDateString } from '@/core/util/date.util'
+import { TaskMapper } from '@/modules/task/task.mapper'
+import { Task } from '@/modules/task/entity/task.entity'
 
 @Injectable()
 export class TaskService {
@@ -21,24 +21,24 @@ export class TaskService {
     private readonly memberships: CoupleMembershipService
   ) {}
 
-  async listTasks(context: CoupleContext): Promise<TaskDto[]> {
+  async list(context: CoupleContext): Promise<TaskDto[]> {
     return (
       await this.tasks.find({
         where: { coupleId: context.couple.id },
-        relations: { assignedMember: { user: true } },
+        relations: { assignee: { user: true } },
         order: { createdAt: 'DESC', id: 'DESC' }
       })
-    ).map(TaskMapper.toTaskResponse)
+    ).map(TaskMapper.toDto)
   }
 
-  async createTask(context: CoupleContext, body: CreateTaskDto): Promise<TaskDto> {
+  async create(context: CoupleContext, body: CreateTaskDto): Promise<TaskDto> {
     const coupleId = context.couple.id
 
-    this.validateDueDate(body.dueDate)
+    this.validateDate(body.dueDate)
 
     const id = await this.tasks.manager.transaction(async (manager) => {
       if (body.assignedToUserId) {
-        await this.assertAssignee(body.assignedToUserId, coupleId, manager)
+        await this.verify(body.assignedToUserId, coupleId, manager)
       }
 
       const task = await manager.save(
@@ -48,34 +48,34 @@ export class TaskService {
           title: body.title.trim(),
           description: body.description ?? '',
           dueDate: body.dueDate ?? null,
-          assignedToUserId: body.assignedToUserId ?? null
+          assigneeId: body.assignedToUserId ?? null
         })
       )
 
       return task.id
     })
 
-    return this.getTask(context, id)
+    return this.get(context, id)
   }
 
-  async getTask(context: CoupleContext, id: string): Promise<TaskDto> {
-    return TaskMapper.toTaskResponse(await this.taskForCouple(id, context.couple.id))
+  async get(context: CoupleContext, id: string): Promise<TaskDto> {
+    return TaskMapper.toDto(await this.locate(id, context.couple.id))
   }
 
-  async listDated(context: CoupleContext, startDate: string, endDate: string): Promise<TaskDto[]> {
+  async dated(context: CoupleContext, start: string, end: string): Promise<TaskDto[]> {
     return (
       await this.tasks.find({
-        where: { coupleId: context.couple.id, dueDate: Between(startDate, endDate) },
-        relations: { assignedMember: { user: true } },
+        where: { coupleId: context.couple.id, dueDate: Between(start, end) },
+        relations: { assignee: { user: true } },
         order: { dueDate: 'ASC', id: 'ASC' }
       })
-    ).map(TaskMapper.toTaskResponse)
+    ).map(TaskMapper.toDto)
   }
 
-  async updateTask(context: CoupleContext, id: string, body: UpdateTaskDto): Promise<TaskDto> {
+  async update(context: CoupleContext, id: string, body: UpdateTaskDto): Promise<TaskDto> {
     const coupleId = context.couple.id
 
-    this.validateDueDate(body.dueDate)
+    this.validateDate(body.dueDate)
 
     await this.tasks.manager.transaction(async (manager) => {
       const task = await manager.findOne(Task, { where: { id, coupleId } })
@@ -85,7 +85,7 @@ export class TaskService {
       }
 
       if (body.assignedToUserId) {
-        await this.assertAssignee(body.assignedToUserId, coupleId, manager)
+        await this.verify(body.assignedToUserId, coupleId, manager)
       }
 
       if (body.title !== undefined) {
@@ -105,24 +105,22 @@ export class TaskService {
       }
 
       if (body.assignedToUserId !== undefined) {
-        task.assignedToUserId = body.assignedToUserId
+        task.assigneeId = body.assignedToUserId
       }
 
       await manager.save(Task, task)
     })
 
-    return this.getTask(context, id)
+    return this.get(context, id)
   }
 
-  async deleteTask(context: CoupleContext, id: string): Promise<null> {
-    const task = await this.taskForCouple(id, context.couple.id)
-
-    await this.tasks.remove(task)
+  async delete(context: CoupleContext, id: string): Promise<null> {
+    await this.tasks.remove(await this.locate(id, context.couple.id))
 
     return null
   }
 
-  async getOverview(context: CoupleContext | null, today: string): Promise<TaskOverviewDto> {
+  async overview(context: CoupleContext | null, today: string): Promise<TaskOverviewDto> {
     if (!context) {
       return {
         pendingCount: 0,
@@ -143,13 +141,13 @@ export class TaskService {
       this.tasks.count({ where: { ...pending, dueDate: today } }),
       this.tasks.find({
         where: { coupleId },
-        relations: { assignedMember: { user: true } },
+        relations: { assignee: { user: true } },
         order: { createdAt: 'DESC', id: 'DESC' },
         take: 4
       }),
       this.tasks
         .createQueryBuilder('task')
-        .select('task.assignedToUserId', 'userId')
+        .select('task.assigneeId', 'userId')
         .addSelect('COUNT(*)', 'pendingCount')
         .addSelect('SUM(CASE WHEN task.dueDate < :today THEN 1 ELSE 0 END)', 'overdueCount')
         .addSelect('SUM(CASE WHEN task.dueDate = :today THEN 1 ELSE 0 END)', 'dueTodayCount')
@@ -158,7 +156,7 @@ export class TaskService {
           completed: false,
           today
         })
-        .groupBy('task.assignedToUserId')
+        .groupBy('task.assigneeId')
         .getRawMany()
     ])
 
@@ -167,7 +165,7 @@ export class TaskService {
         const group = groups.find((item) => item.userId === (partner?.id ?? null))
 
         return {
-          user: partner ? UserMapper.toUserSummary(partner) : null,
+          user: partner ? UserMapper.toSummaryDto(partner) : null,
           pendingCount: Number(group?.pendingCount ?? 0),
           overdueCount: Number(group?.overdueCount ?? 0),
           dueTodayCount: Number(group?.dueTodayCount ?? 0)
@@ -179,31 +177,27 @@ export class TaskService {
       pendingCount,
       overdueCount,
       dueTodayCount,
-      lastTasks: lastTasks.map(TaskMapper.toTaskResponse),
+      lastTasks: lastTasks.map(TaskMapper.toDto),
       responsibilities
     }
   }
 
-  private async assertAssignee(
-    userId: string,
-    coupleId: string,
-    manager: EntityManager
-  ): Promise<void> {
-    if (!(await this.memberships.hasMember(userId, coupleId, manager))) {
+  private async verify(userId: string, coupleId: string, manager: EntityManager): Promise<void> {
+    if (!(await this.memberships.contains(userId, coupleId, manager))) {
       throw new ApiException('error.invalid_task_assignee', HttpStatus.BAD_REQUEST)
     }
   }
 
-  private validateDueDate(date?: string | null): void {
-    if (date !== undefined && date !== null && !parseDateString(date)) {
+  private validateDate(date?: string | null): void {
+    if (date !== undefined && date !== null && !parseDate(date)) {
       throw new ApiException('error.invalid_task_date', HttpStatus.BAD_REQUEST)
     }
   }
 
-  private async taskForCouple(id: string, coupleId: string): Promise<Task> {
+  private async locate(id: string, coupleId: string): Promise<Task> {
     const task = await this.tasks.findOne({
       where: { id, coupleId },
-      relations: { assignedMember: { user: true } }
+      relations: { assignee: { user: true } }
     })
 
     if (!task) {

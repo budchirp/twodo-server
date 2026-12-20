@@ -1,31 +1,31 @@
-import { daysBetween, parseDateString } from '@/core/util/date.util'
+import { daysBetween, parseDate } from '@/core/util/date.util'
 
 export function relationshipDates(startDate: string | null, today: string) {
   if (!startDate) {
     return { daysTogether: null, nextAnniversary: null }
   }
 
-  const startYear = Number(startDate.slice(0, 4))
+  const year = Number(startDate.slice(0, 4))
 
-  let anniversaryYear = Math.max(startYear + 1, Number(today.slice(0, 4)))
+  let anniversaryYear = Math.max(year + 1, Number(today.slice(0, 4)))
 
-  const anniversaryDate = (year: number) => {
-    const candidate = `${year}-${startDate.slice(5)}`
-    // Observe February 29 anniversaries on February 28 in non-leap years.
-    return parseDateString(candidate) ? candidate : `${year}-02-28`
+  const anniversary = (value: number) => {
+    const date = `${value}-${startDate.slice(5)}`
+
+    return parseDate(date) ? date : `${value}-02-28`
   }
 
-  if (anniversaryDate(anniversaryYear) < today) {
+  if (anniversary(anniversaryYear) < today) {
     anniversaryYear += 1
   }
 
-  const date = anniversaryDate(anniversaryYear)
+  const date = anniversary(anniversaryYear)
 
   return {
     daysTogether: Math.max(0, daysBetween(startDate, today)),
     nextAnniversary: {
       date,
-      yearsTogether: anniversaryYear - startYear,
+      yearsTogether: anniversaryYear - year,
       daysUntil: daysBetween(today, date)
     }
   }
